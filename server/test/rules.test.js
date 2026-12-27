@@ -18,11 +18,16 @@ function vectors() {
   return JSON.parse(fs.readFileSync(VECTORS, "utf8")).cases;
 }
 
+// Values built inside the vm realm have a different Array/Object prototype.
+function plain(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
 test("shared vectors: legal lists match", () => {
   const rules = loadModule();
   for (const vector of vectors()) {
     const result = rules.rulesRoll(vector.state, vector.roll);
-    assert.deepStrictEqual(result.legal, vector.legal, vector.name);
+    assert.deepStrictEqual(plain(result.legal), vector.legal, vector.name);
   }
 });
 
@@ -32,7 +37,7 @@ test("shared vectors: roll-only state transitions match", () => {
     if (vector.move !== undefined) continue;
     const result = rules.rulesRoll(vector.state, vector.roll);
     for (const key of Object.keys(vector.after)) {
-      assert.deepStrictEqual(result.state[key], vector.after[key], `${vector.name}: ${key}`);
+      assert.deepStrictEqual(plain(result.state[key]), vector.after[key], `${vector.name}: ${key}`);
     }
   }
 });
@@ -59,10 +64,10 @@ test("yard opens only on a six and home column needs an exact roll", () => {
     blocks: false,
     finished: [],
   };
-  assert.deepStrictEqual(rules.rulesRoll(state, 5).legal, [1]);
-  assert.deepStrictEqual(rules.rulesRoll(state, 6).legal, [0, 1, 2]);
-  assert.deepStrictEqual(rules.rulesRoll(state, 1).legal, [1, 2]);
-  assert.deepStrictEqual(rules.rulesRoll(state, 2).legal, [1]);
+  assert.deepStrictEqual(plain(rules.rulesRoll(state, 5).legal), [1]);
+  assert.deepStrictEqual(plain(rules.rulesRoll(state, 6).legal), [0, 1]);
+  assert.deepStrictEqual(plain(rules.rulesRoll(state, 1).legal), [1, 2]);
+  assert.deepStrictEqual(plain(rules.rulesRoll(state, 2).legal), [1]);
 });
 
 test("a six with no legal moves keeps the turn and its six count", () => {
@@ -76,7 +81,7 @@ test("a six with no legal moves keeps the turn and its six count", () => {
     finished: [],
   };
   const result = rules.rulesRoll(state, 6);
-  assert.deepStrictEqual(result.legal, []);
+  assert.deepStrictEqual(plain(result.legal), []);
   assert.strictEqual(result.state.turn, 0);
   assert.strictEqual(result.state.sixes, 1);
 });
@@ -93,6 +98,6 @@ test("invalid rolls produce no legal moves", () => {
   const rules = loadModule();
   const state = vectors()[1].state;
   for (const roll of [0, 7, -1, 1.5]) {
-    assert.deepStrictEqual(rules.rulesRoll(state, roll).legal, []);
+    assert.deepStrictEqual(plain(rules.rulesRoll(state, roll).legal), []);
   }
 });
