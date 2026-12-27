@@ -1,0 +1,44 @@
+name: Deploy server
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "server/src/**"
+      - "server/tsconfig.json"
+      - "server/package.json"
+      - "server/package-lock.json"
+      - ".github/workflows/deploy-server.yml"
+permissions:
+  contents: read
+concurrency:
+  group: deploy-server
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm test
+        working-directory: server
+      - name: Copy module and restart Nakama
+        env:
+          SSH_HOST: ${{ secrets.NAKAMA_SSH_HOST }}
+          SSH_USER: ${{ secrets.NAKAMA_SSH_USER }}
+          SSH_KEY: ${{ secrets.NAKAMA_SSH_KEY }}
+          NAKAMA_DIR: ${{ vars.NAKAMA_DIR }}
+        run: |
+          key="$RUNNER_TEMP/nakama_key"
+          printf '%s\n' "$SSH_KEY" > "$key"
+          chmod 600 "$key"
+          opts=(-i "$key" -o StrictHostKeyChecking=accept-new -o BatchMode=yes)
+          ssh "${opts[@]}" "$SSH_USER@$SSH_HOST" "mkdir -p '$NAKAMA_DIR'"
+          scp "${opts[@]}" server/build/index.js "$SSH_USER@$SSH_HOST:$NAKAMA_DIR/index.js"
+          ssh "${opts[@]}" "$SSH_USER@$SSH_HOST" "'$NAKAMA_DIR/restart.sh'"
