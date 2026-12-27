@@ -1,0 +1,9 @@
+.godot/
+*.translation
+node_modules/
+server/build/
+dist/
+*.keystore
+*.jks
+*.p12
+.env

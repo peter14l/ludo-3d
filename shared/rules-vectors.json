@@ -1,0 +1,303 @@
+{
+ "version": 1,
+ "cases": [
+  {
+   "name": "yard stays closed without a six",
+   "state": {
+    "players": [
+     0,
+     2
+    ],
+    "turn": 0,
+    "tokens": {
+     "0": [
+      -1,
+      -1,
+      -1,
+      -1
+     ],
+     "2": [
+      -1,
+      -1,
+      -1,
+      -1
+     ]
+    },
+    "sixes": 0,
+    "blocks": false,
+    "finished": []
+   },
+   "roll": 3,
+   "legal": [],
+   "after": {
+    "turn": 2,
+    "sixes": 0
+   }
+  },
+  {
+   "name": "six opens every yard token",
+   "state": {
+    "players": [
+     0,
+     2
+    ],
+    "turn": 0,
+    "tokens": {
+     "0": [
+      -1,
+      -1,
+      -1,
+      -1
+     ],
+     "2": [
+      -1,
+      -1,
+      -1,
+      -1
+     ]
+    },
+    "sixes": 0,
+    "blocks": false,
+    "finished": []
+   },
+   "roll": 6,
+   "legal": [
+    0,
+    1,
+    2,
+    3
+   ],
+   "move": 0,
+   "after": {
+    "turn": 0,
+    "sixes": 1,
+    "tokens": {
+     "0": [
+      0,
+      -1,
+      -1,
+      -1
+     ],
+     "2": [
+      -1,
+      -1,
+      -1,
+      -1
+     ]
+    }
+   }
+  },
+  {
+   "name": "third six cancels the turn",
+   "state": {
+    "players": [
+     0,
+     2
+    ],
+    "turn": 0,
+    "tokens": {
+     "0": [
+      5,
+      -1,
+      -1,
+      -1
+     ],
+     "2": [
+      -1,
+      -1,
+      -1,
+      -1
+     ]
+    },
+    "sixes": 2,
+    "blocks": false,
+    "finished": []
+   },
+   "roll": 6,
+   "legal": [],
+   "after": {
+    "turn": 2,
+    "sixes": 0
+   }
+  },
+  {
+   "name": "exact roll needed for home",
+   "state": {
+    "players": [
+     0,
+     2
+    ],
+    "turn": 0,
+    "tokens": {
+     "0": [
+      54,
+      56,
+      56,
+      56
+     ],
+     "2": [
+      -1,
+      -1,
+      -1,
+      -1
+     ]
+    },
+    "sixes": 0,
+    "blocks": false,
+    "finished": []
+   },
+   "roll": 3,
+   "legal": [],
+   "after": {
+    "turn": 2,
+    "sixes": 0
+   }
+  },
+  {
+   "name": "exact roll reaches home and finishes",
+   "state": {
+    "players": [
+     0,
+     2
+    ],
+    "turn": 0,
+    "tokens": {
+     "0": [
+      54,
+      56,
+      56,
+      56
+     ],
+     "2": [
+      -1,
+      -1,
+      -1,
+      -1
+     ]
+    },
+    "sixes": 0,
+    "blocks": false,
+    "finished": []
+   },
+   "roll": 2,
+   "legal": [
+    0
+   ],
+   "move": 0,
+   "after": {
+    "tokens": {
+     "0": [
+      56,
+      56,
+      56,
+      56
+     ],
+     "2": [
+      -1,
+      -1,
+      -1,
+      -1
+     ]
+    }
+   }
+  },
+  {
+   "name": "capture sends token to yard and keeps turn",
+   "state": {
+    "players": [
+     0,
+     2
+    ],
+    "turn": 0,
+    "tokens": {
+     "0": [
+      28,
+      -1,
+      -1,
+      -1
+     ],
+     "2": [
+      4,
+      -1,
+      -1,
+      -1
+     ]
+    },
+    "sixes": 0,
+    "blocks": false,
+    "finished": []
+   },
+   "roll": 2,
+   "legal": [
+    0
+   ],
+   "move": 0,
+   "after": {
+    "turn": 0,
+    "tokens": {
+     "0": [
+      30,
+      -1,
+      -1,
+      -1
+     ],
+     "2": [
+      -1,
+      -1,
+      -1,
+      -1
+     ]
+    }
+   }
+  },
+  {
+   "name": "safe square blocks capture",
+   "state": {
+    "players": [
+     0,
+     2
+    ],
+    "turn": 0,
+    "tokens": {
+     "0": [
+      32,
+      -1,
+      -1,
+      -1
+     ],
+     "2": [
+      8,
+      -1,
+      -1,
+      -1
+     ]
+    },
+    "sixes": 0,
+    "blocks": false,
+    "finished": []
+   },
+   "roll": 2,
+   "legal": [
+    0
+   ],
+   "move": 0,
+   "after": {
+    "turn": 2,
+    "tokens": {
+     "0": [
+      34,
+      -1,
+      -1,
+      -1
+     ],
+     "2": [
+      8,
+      -1,
+      -1,
+      -1
+     ]
+    }
+   }
+  }
+ ]
+}

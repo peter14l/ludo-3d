@@ -1,0 +1,12 @@
+{
+  "name": "ludo-server",
+  "private": true,
+  "scripts": {
+    "build": "tsc",
+    "test": "tsc && node --test"
+  },
+  "devDependencies": {
+    "nakama-runtime": "https://github.com/heroiclabs/nakama-common/archive/refs/tags/v1.50.0.tar.gz",
+    "typescript": "5.9.3"
+  }
+}

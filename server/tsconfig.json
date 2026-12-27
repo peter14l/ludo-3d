@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "target": "es5",
+    "lib": ["es5"],
+    "types": [],
+    "strict": true,
+    "noEmitOnError": true,
+    "outFile": "./build/index.js"
+  },
+  "files": [
+    "node_modules/nakama-runtime/index.d.ts",
+    "src/main.ts"
+  ]
+}

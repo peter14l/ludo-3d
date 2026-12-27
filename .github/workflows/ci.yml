@@ -1,0 +1,46 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  client:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/godot
+      - name: Import project
+        run: godot --headless --path client --import
+      - name: Tests
+        shell: bash
+        run: |
+          godot --headless --path client --script res://tests/run_tests.gd 2>&1 | tee test.log
+          ! grep -q "SCRIPT ERROR" test.log
+  server:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - name: Boot Nakama and call health
+        run: |
+          docker compose up -d
+          for i in $(seq 1 40); do
+            if curl -fs "http://127.0.0.1:7350/v2/rpc/health?http_key=defaulthttpkey" | grep -q protocol; then exit 0; fi
+            sleep 3
+          done
+          docker compose logs
+          exit 1
