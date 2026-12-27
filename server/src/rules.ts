@@ -82,3 +82,58 @@ function rulesRoll(state: RuleState, roll: number): RollResult {
   }
   return { state: next, legal };
 }
+
+function rulesApplyRoll(state: RuleState, roll: number, token?: number): RollResult {
+  const result = rulesRoll(state, roll);
+  const next = result.state;
+  if (token === undefined || result.legal.indexOf(token) === -1) return result;
+
+  const seat = next.turn;
+  const from = next.tokens[seat][token];
+  const dest = from === -1 ? 0 : from + roll;
+  next.tokens[seat][token] = dest;
+
+  let captured = false;
+  if (dest >= 0 && dest <= 50) {
+    const square = rulesBoardSquare(seat, dest);
+    if (RULES_SAFE_SQUARES.indexOf(square) === -1) {
+      for (let o = 0; o < next.players.length; o++) {
+        const opponent = next.players[o];
+        if (opponent === seat || next.finished.indexOf(opponent) !== -1) continue;
+        const opponentTokens = next.tokens[opponent];
+        for (let t = 0; t < opponentTokens.length; t++) {
+          if (rulesBoardSquare(opponent, opponentTokens[t]) === square) {
+            opponentTokens[t] = -1;
+            captured = true;
+          }
+        }
+      }
+    }
+  }
+
+  let allHome = true;
+  for (let t = 0; t < next.tokens[seat].length; t++) {
+    if (next.tokens[seat][t] !== 56) {
+      allHome = false;
+      break;
+    }
+  }
+  if (allHome && next.finished.indexOf(seat) === -1) next.finished.push(seat);
+
+  let lastUnfinished = -1;
+  let unfinishedCount = 0;
+  for (let p = 0; p < next.players.length; p++) {
+    if (next.finished.indexOf(next.players[p]) === -1) {
+      unfinishedCount++;
+      lastUnfinished = next.players[p];
+    }
+  }
+  if (unfinishedCount === 1 && lastUnfinished !== -1) next.finished.push(lastUnfinished);
+
+  const keepTurn = !allHome && (roll === 6 || captured);
+  if (!keepTurn) {
+    next.sixes = 0;
+    next.turn = rulesNextUnfinishedSeat(next, seat);
+  }
+  return { state: next, legal: result.legal };
+}
