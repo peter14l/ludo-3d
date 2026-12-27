@@ -101,3 +101,89 @@ test("invalid rolls produce no legal moves", () => {
     assert.deepStrictEqual(plain(rules.rulesRoll(state, roll).legal), []);
   }
 });
+
+test("shared vectors: applied moves match", () => {
+  const rules = loadModule();
+  let checked = 0;
+  for (const vector of vectors()) {
+    if (vector.move === undefined) continue;
+    checked++;
+    const result = rules.rulesApplyRoll(vector.state, vector.roll, vector.move);
+    assert.deepStrictEqual(plain(result.legal), vector.legal, `${vector.name}: legal`);
+    for (const key of Object.keys(vector.after)) {
+      assert.deepStrictEqual(plain(result.state[key]), vector.after[key], `${vector.name}: ${key}`);
+    }
+  }
+  assert.ok(checked >= 4, "expected move vectors");
+});
+
+test("illegal token indices do not move anything", () => {
+  const rules = loadModule();
+  const vector = vectors()[4];
+  for (const token of [-1, 1, 4, 99]) {
+    const result = rules.rulesApplyRoll(vector.state, vector.roll, token);
+    assert.deepStrictEqual(plain(result.state), plain(rules.rulesRoll(vector.state, vector.roll).state));
+  }
+});
+
+test("finishing the last opponent ends the game and appends the final seat", () => {
+  const rules = loadModule();
+  const vector = vectors().find((c) => c.name === "exact roll reaches home and finishes");
+  const result = rules.rulesApplyRoll(vector.state, vector.roll, vector.move);
+  assert.deepStrictEqual(plain(result.state.finished), [0, 2]);
+});
+
+test("a six keeps the turn and increments sixes after moving", () => {
+  const rules = loadModule();
+  const state = {
+    players: [0, 1, 2],
+    turn: 0,
+    tokens: { 0: [5, -1, -1, -1], 1: [-1, -1, -1, -1], 2: [-1, -1, -1, -1] },
+    sixes: 0,
+    blocks: false,
+    finished: [],
+  };
+  const result = rules.rulesApplyRoll(state, 6, 0);
+  assert.strictEqual(result.state.turn, 0);
+  assert.strictEqual(result.state.sixes, 1);
+  assert.strictEqual(result.state.tokens[0][0], 11);
+});
+
+test("capture sends every opponent token on that square back to the yard", () => {
+  const rules = loadModule();
+  const state = {
+    players: [0, 1, 2],
+    turn: 0,
+    tokens: { 0: [28, -1, -1, -1], 1: [17, 17, -1, -1], 2: [4, -1, -1, -1] },
+    sixes: 0,
+    blocks: false,
+    finished: [],
+  };
+  const result = rules.rulesApplyRoll(state, 2, 0);
+  assert.strictEqual(result.state.turn, 0);
+  assert.deepStrictEqual(plain(result.state.tokens[1]), [-1, -1, -1, -1]);
+  assert.deepStrictEqual(plain(result.state.tokens[2]), [-1, -1, -1, -1]);
+});
+
+test("a finished seat does not end a three-player game early", () => {
+  const rules = loadModule();
+  const state = {
+    players: [0, 1, 2],
+    turn: 0,
+    tokens: { 0: [54, 56, 56, 56], 1: [-1, -1, -1, -1], 2: [-1, -1, -1, -1] },
+    sixes: 0,
+    blocks: false,
+    finished: [],
+  };
+  const result = rules.rulesApplyRoll(state, 2, 0);
+  assert.deepStrictEqual(plain(result.state.finished), [0]);
+  assert.strictEqual(result.state.turn, 1);
+});
+
+test("rulesApplyRoll does not mutate the input state", () => {
+  const rules = loadModule();
+  const vector = vectors()[5];
+  const before = JSON.stringify(vector.state);
+  rules.rulesApplyRoll(vector.state, vector.roll, vector.move);
+  assert.strictEqual(JSON.stringify(vector.state), before);
+});
