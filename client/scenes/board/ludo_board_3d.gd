@@ -962,6 +962,9 @@ func _apply_orbit_camera() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _in_menu or (_lobby_overlay != null and _lobby_overlay.visible) or (_result_overlay != null and _result_overlay.visible):
+		_orbit_dragging = false
+		return
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
@@ -1249,7 +1252,8 @@ func _build_hud() -> void:
 	bottom_col.add_child(emote_row)
 	for r: Dictionary in REACTIONS:
 		var ebtn := Button.new()
-		ebtn.text = str(r["label"])
+		var raw_label := str(r["label"])
+		ebtn.text = raw_label.split(" ", false)[-1] if OS.has_feature("web") else raw_label
 		ebtn.custom_minimum_size = Vector2(0, 34)
 		_style_button(ebtn, Color(0.10, 0.12, 0.18, 0.92), Color("f4efe5"), Color(1, 1, 1, 0.18), 14, 6)
 		var eid := str(r["id"])
@@ -1341,7 +1345,8 @@ func _on_emoted(emote_id: String, seat: int) -> void:
 	var text := emote_id
 	for r: Dictionary in REACTIONS:
 		if str(r["id"]) == emote_id:
-			text = str(r["label"])
+			var raw_label := str(r["label"])
+			text = raw_label.split(" ", false)[-1] if OS.has_feature("web") else raw_label
 			break
 	_squircles[seat].show_reaction(text)
 

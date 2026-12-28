@@ -43,6 +43,10 @@ func set_camera_enabled(on: bool) -> bool:
 		return true
 	if DisplayServer.get_name() == "headless":
 		return false
+	if OS.has_feature("web"):
+		cam_enabled = false
+		status_note.emit("Web webcam needs browser getUserMedia bridge (desktop camera works now)")
+		return false
 	CameraServer.set_monitoring_feeds(true)
 	var feeds := CameraServer.feeds()
 	if feeds.is_empty():
