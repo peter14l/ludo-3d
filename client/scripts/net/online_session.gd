@@ -349,6 +349,8 @@ func _schedule_reconnect() -> void:
 
 func _open_ws() -> void:
 	_close_ws()
+	_reconnect_delay = 0.0
+	_reconnect_elapsed = 0.0
 	var ws_base := server_url
 	if ws_base.begins_with("https://"):
 		ws_base = "wss://" + ws_base.substr(8)
@@ -387,10 +389,9 @@ func _process(delta: float) -> void:
 			var pkt := _ws.get_packet().get_string_from_utf8()
 			_handle_ws_packet(pkt)
 	elif ws_state == WebSocketPeer.STATE_CLOSED:
-		var code := _ws.get_close_code()
 		_ws = null
 		_ws_joined = false
-		if code != 1000 and not _intentional_close and not _match_id.is_empty():
+		if not _intentional_close and not _match_id.is_empty():
 			_schedule_reconnect()
 		elif not _intentional_close:
 			failed.emit("connection_lost")
