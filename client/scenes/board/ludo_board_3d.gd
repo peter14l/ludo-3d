@@ -207,6 +207,28 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(func() -> void: _update_camera(false))
 	_update_camera(false)
 	_set_menu_mode(true)
+	_check_invite_link()
+
+
+func _check_invite_link() -> void:
+	var code := ""
+	if OS.has_feature("web"):
+		var search: Variant = JavaScriptBridge.eval("window.location.search")
+		if search != null:
+			var q := str(search)
+			var idx := q.find("j=")
+			if idx != -1:
+				code = q.substr(idx + 2, 6).strip_edges().to_upper()
+	else:
+		for arg: String in OS.get_cmdline_args():
+			if arg.contains("j="):
+				var idx := arg.find("j=")
+				code = arg.substr(idx + 2, 6).strip_edges().to_upper()
+				break
+	if code.length() == 6 and _online_code_input != null:
+		_online_code_input.text = code
+		_home_error_label.text = "Joining invited room %s..." % code
+		_online_session.connect_and_join(_server_url, code, _player_name)
 
 
 func _process(delta: float) -> void:
@@ -1116,6 +1138,8 @@ func _build_hud() -> void:
 	_mic_button.custom_minimum_size = Vector2(84, Tokens.TOUCH_MIN)
 	_style_button(_mic_button, Color(0.10, 0.12, 0.18, 0.90), Tokens.BOARD, Color(1, 1, 1, 0.16), 12, 8)
 	_mic_button.pressed.connect(func() -> void:
+		if not _mic_on and (OS.get_name() == "Android" or OS.get_name() == "iOS"):
+			OS.request_permissions()
 		_mic_on = not _mic_on
 		_mic_button.text = "Mic on" if _mic_on else "Mic off"
 		_voice.set_mic_enabled(_mic_on)
@@ -1131,6 +1155,8 @@ func _build_hud() -> void:
 	_cam_button.custom_minimum_size = Vector2(84, Tokens.TOUCH_MIN)
 	_style_button(_cam_button, Color(0.10, 0.12, 0.18, 0.90), Tokens.BOARD, Color(1, 1, 1, 0.16), 12, 8)
 	_cam_button.pressed.connect(func() -> void:
+		if not _cam_on and (OS.get_name() == "Android" or OS.get_name() == "iOS"):
+			OS.request_permissions()
 		_cam_on = not _cam_on
 		var ok := _video.set_camera_enabled(_cam_on)
 		if _cam_on and not ok:
