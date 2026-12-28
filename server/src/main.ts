@@ -16,5 +16,16 @@ function InitModule(
   initializer: nkruntime.Initializer,
 ) {
   initializer.registerRpc("health", rpcHealth);
+  initializer.registerRpc("create_room", rpcCreateRoom);
+  initializer.registerRpc("resolve_room", rpcResolveRoom);
+  initializer.registerMatch(MATCH_MODULE_NAME, {
+    matchInit: matchInit,
+    matchJoinAttempt: matchJoinAttempt,
+    matchJoin: matchJoin,
+    matchLeave: matchLeave,
+    matchLoop: matchLoop,
+    matchTerminate: matchTerminate,
+    matchSignal: matchSignal,
+  });
   logger.info("ludo module loaded, protocol %d", PROTOCOL_VERSION);
 }

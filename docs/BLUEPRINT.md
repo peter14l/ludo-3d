@@ -46,6 +46,7 @@ Board and UI never compute rules. They render what the session emits, so offline
 | --- | --- |
 | Godot 4.8, GDScript | Free, exports to every target, C# complicates web and iOS |
 | Compatibility renderer | Required for web, safest on low-end phones |
+| Dual graphics profile (Forward+ desktop, Compatibility web/mobile) | Full RTX lighting (SSAO, SSIL, SSR, SDFGI, DOF) on desktop while keeping web and mobile builds compatible |
 | Nakama 3.43.1 with TypeScript | Authoritative matches, maintained Godot SDK |
 | Rules written twice, tested against one vector file | Offline play needs no server |
 | Server dice | Fairness and sync |

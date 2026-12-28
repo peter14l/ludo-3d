@@ -298,6 +298,285 @@
      ]
     }
    }
+  },
+  {
+   "name": "six with no legal moves keeps turn",
+   "state": {
+    "players": [
+     0,
+     2
+    ],
+    "turn": 0,
+    "tokens": {
+     "0": [
+      54,
+      56,
+      56,
+      56
+     ],
+     "2": [
+      -1,
+      -1,
+      -1,
+      -1
+     ]
+    },
+    "sixes": 0,
+    "blocks": false,
+    "finished": []
+   },
+   "roll": 6,
+   "legal": [],
+   "after": {
+    "turn": 0,
+    "sixes": 1
+   }
+  },
+  {
+   "name": "finishing on a six passes turn to next seat",
+   "state": {
+    "players": [
+     0,
+     1,
+     2
+    ],
+    "turn": 0,
+    "tokens": {
+     "0": [
+      50,
+      56,
+      56,
+      56
+     ],
+     "1": [
+      -1,
+      -1,
+      -1,
+      -1
+     ],
+     "2": [
+      -1,
+      -1,
+      -1,
+      -1
+     ]
+    },
+    "sixes": 0,
+    "blocks": false,
+    "finished": []
+   },
+   "roll": 6,
+   "legal": [
+    0
+   ],
+   "move": 0,
+   "after": {
+    "turn": 1,
+    "sixes": 0,
+    "finished": [
+     0
+    ]
+   }
+  },
+  {
+   "name": "turn wraps and skips finished seat",
+   "state": {
+    "players": [
+     0,
+     1,
+     2
+    ],
+    "turn": 2,
+    "tokens": {
+     "0": [
+      56,
+      56,
+      56,
+      56
+     ],
+     "1": [
+      10,
+      -1,
+      -1,
+      -1
+     ],
+     "2": [
+      4,
+      -1,
+      -1,
+      -1
+     ]
+    },
+    "sixes": 0,
+    "blocks": false,
+    "finished": [
+     0
+    ]
+   },
+   "roll": 2,
+   "legal": [
+    0
+   ],
+   "move": 0,
+   "after": {
+    "turn": 1,
+    "sixes": 0
+   }
+  },
+  {
+   "name": "game ends when one unfinished seat remains",
+   "state": {
+    "players": [
+     0,
+     2
+    ],
+    "turn": 0,
+    "tokens": {
+     "0": [
+      54,
+      56,
+      56,
+      56
+     ],
+     "2": [
+      10,
+      -1,
+      -1,
+      -1
+     ]
+    },
+    "sixes": 0,
+    "blocks": false,
+    "finished": []
+   },
+   "roll": 2,
+   "legal": [
+    0
+   ],
+   "move": 0,
+   "after": {
+    "finished": [
+     0,
+     2
+    ]
+   }
+  },
+  {
+   "name": "block prevents passing through opponent pair",
+   "state": {
+    "players": [
+     0,
+     2
+    ],
+    "turn": 0,
+    "tokens": {
+     "0": [
+      28,
+      -1,
+      -1,
+      -1
+     ],
+     "2": [
+      4,
+      4,
+      -1,
+      -1
+     ]
+    },
+    "sixes": 0,
+    "blocks": true,
+    "finished": []
+   },
+   "roll": 4,
+   "legal": [],
+   "after": {
+    "turn": 2,
+    "sixes": 0
+   }
+  },
+  {
+   "name": "block prevents landing on opponent pair",
+   "state": {
+    "players": [
+     0,
+     2
+    ],
+    "turn": 0,
+    "tokens": {
+     "0": [
+      28,
+      -1,
+      -1,
+      -1
+     ],
+     "2": [
+      4,
+      4,
+      -1,
+      -1
+     ]
+    },
+    "sixes": 0,
+    "blocks": true,
+    "finished": []
+   },
+   "roll": 2,
+   "legal": [],
+   "after": {
+    "turn": 2,
+    "sixes": 0
+   }
+  },
+  {
+   "name": "own tokens can pass and stack on own block",
+   "state": {
+    "players": [
+     0,
+     2
+    ],
+    "turn": 0,
+    "tokens": {
+     "0": [
+      4,
+      4,
+      2,
+      -1
+     ],
+     "2": [
+      -1,
+      -1,
+      -1,
+      -1
+     ]
+    },
+    "sixes": 0,
+    "blocks": true,
+    "finished": []
+   },
+   "roll": 2,
+   "legal": [
+    0,
+    1,
+    2
+   ],
+   "move": 2,
+   "after": {
+    "turn": 2,
+    "tokens": {
+     "0": [
+      4,
+      4,
+      4,
+      -1
+     ],
+     "2": [
+      -1,
+      -1,
+      -1,
+      -1
+     ]
+    }
+   }
   }
  ]
 }

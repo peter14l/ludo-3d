@@ -38,10 +38,10 @@ npm ci && npm test    # compiles src/*.ts into build/index.js
 Then, with the extracted `nakama` binary (use `nakama.exe` on Windows):
 
 ```sh
-nakama migrate up --database.address postgres:postgres:your-password@127.0.0.1:5432/nakama
+nakama migrate up --database.address postgres:your-password@127.0.0.1:5432/nakama
 nakama \
-  --database.address postgres:postgres:your-password@127.0.0.1:5432/nakama \
-  --runtime.path /absolute/path/to/ludo-3d/server/build \
+  --database.address postgres:your-password@127.0.0.1:5432/nakama \
+  --runtime.path /absolute/path/to/nakama-runtime \
   --runtime.js_entrypoint index.js \
   --console.address 127.0.0.1
 ```
@@ -105,7 +105,7 @@ Set the secrets and variables (never commit them):
 gh secret set NAKAMA_SSH_HOST -b "your-host.example"
 gh secret set NAKAMA_SSH_USER -b "your-user"
 gh secret set NAKAMA_SSH_KEY < ~/.ssh/id_ed25519
-gh variable set NAKAMA_DIR -b "/path/to/ludo-3d/server"
+gh variable set NAKAMA_DIR -b "/absolute/path/to/nakama-runtime"
 gh variable set DEPLOY_ENABLED -b true
 ```
 

@@ -23,6 +23,8 @@ Room codes: 6 characters from `23456789ABCDEFGHJKLMNPQRSTUVWXYZ`. Input is case-
 | 7 | `emote` | both | `{"id","seat"}` |
 | 8 | `error` | server | `{"code"}` |
 | 9 | `rematch` | client | `{}` |
+| 10 | `voice` | both (unreliable) | `{"seat","pcm"}` (8-bit ~16 kHz mono base64) |
+| 11 | `rtc_signal` | both (targeted) | `{"targetSeat","fromSeat","kind","data"}` (WebRTC SDP/ICE) |
 
 - `phase`: `lobby`, `await_roll`, `await_move`, `ended`.
 - `seq` increases with every state change. The server ignores `roll` and `move` carrying a stale `seq`, which makes double taps harmless.
