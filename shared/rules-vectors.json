@@ -577,6 +577,55 @@
      ]
     }
    }
+  },
+  {
+   "name": "reaching home grants extra turn when tokens remain",
+   "state": {
+    "players": [
+     0,
+     2
+    ],
+    "turn": 0,
+    "tokens": {
+     "0": [
+      54,
+      -1,
+      -1,
+      -1
+     ],
+     "2": [
+      10,
+      -1,
+      -1,
+      -1
+     ]
+    },
+    "sixes": 0,
+    "blocks": false,
+    "finished": []
+   },
+   "roll": 2,
+   "legal": [
+    0
+   ],
+   "move": 0,
+   "after": {
+    "turn": 0,
+    "tokens": {
+     "0": [
+      56,
+      -1,
+      -1,
+      -1
+     ],
+     "2": [
+      10,
+      -1,
+      -1,
+      -1
+     ]
+    }
+   }
   }
  ]
 }

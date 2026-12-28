@@ -256,7 +256,8 @@ static func apply_turn(state: Dictionary, roll: int, token_index: int = -1) -> D
 			finished.append(unfinished[0])
 
 	var seat_finished := finished.has(seat)
-	var keep_turn := (roll == 6 or captured_any) and not seat_finished
+	var reached_home := new_progress == home_val
+	var keep_turn := (roll == 6 or captured_any or reached_home) and not seat_finished
 	if not keep_turn and not is_game_over(next):
 		next["sixes"] = 0
 		next["turn"] = _next_unfinished_seat(next["players"], finished, seat)

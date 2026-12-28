@@ -298,7 +298,8 @@ function applyTurn(state: RulesState, roll: number, tokenIndex: number): ApplyRe
   }
 
   const seatFinished = next.finished.indexOf(seat) !== -1;
-  const keepTurn = (roll === 6 || capturedAny) && !seatFinished;
+  const reachedHome = newProgress === homeVal;
+  const keepTurn = (roll === 6 || capturedAny || reachedHome) && !seatFinished;
   if (!keepTurn && !isGameOver(next)) {
     next.sixes = 0;
     next.turn = nextUnfinishedSeat(next.players, next.finished, seat);

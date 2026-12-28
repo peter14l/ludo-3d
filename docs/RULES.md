@@ -24,7 +24,7 @@ The single source of truth for both implementations.
 4. If none are legal: a 6 keeps the turn, anything else passes it.
 5. Move the chosen token.
 6. Capture: if it lands on the main track on a non-safe square, every opponent token on that square returns to -1.
-7. The turn stays if `r` is 6 or something was captured, unless that seat now has all 4 tokens home.
+7. The turn stays if `r` is 6, something was captured, or the moved token reaches home (`56` classic / `82` hex), unless that seat now has all 4 tokens home.
 8. Passing the turn resets `sixes` to 0 and goes to the next seat in `players` that is not in `finished`.
 
 ## Blocks (room setting, default off)
