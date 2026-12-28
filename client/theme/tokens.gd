@@ -34,9 +34,27 @@ const SEAT_COLORS: Array[Color] = [
 	Color("1f9aa3"), # 5 Teal
 ]
 
+const PANEL_BG := Color("12141f", 0.92)
+const PANEL_BORDER := Color("c29e57", 0.45)
+const TEXT_PRIMARY := Color("f4efe5")
+const TEXT_SECONDARY := Color("b8bfd0")
+const BUTTON_BG := Color(0.14, 0.17, 0.24, 0.92)
+const BUTTON_BORDER := Color(1, 1, 1, 0.14)
+const BUTTON_ACTIVE_BG := Color("e8dcc4")
+const COIN_GOLD := Color("f6c445")
+const COIN_RIM := Color("c98b18")
+const XP_TRACK := Color("2a2f3d")
+const XP_FILL := Color("f2b21b")
+const TURN_TIMER_HEIGHT := 6
+const TURN_TIMEOUT_SEC := 20.0
+
 const SPACE := 8
+const SPACE_LG := 16
+const RADIUS := 16
 const TOUCH_MIN := 48
 const FONT_SMALL := 14
 const FONT_MEDIUM := 18
+const FONT_TITLE := 32
 const XP_BAR_HEIGHT := 12
 const XP_TWEEN_DURATION := 0.85
+const PULSE_DURATION := 0.45

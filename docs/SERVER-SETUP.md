@@ -52,8 +52,10 @@ Verify:
 
 ```sh
 curl "http://127.0.0.1:7350/v2/rpc/health?http_key=defaulthttpkey"
-# {"ok":true,"protocol":1}
+# {"ok":true,"protocol":2}
 ```
+
+For local development, `scripts/run-local-server.sh` runs `npm ci && npm test`, applies migrations, stops any previous Nakama using this repo's runtime, restarts it with logs in `~/.local/share/ludo-3d/nakama.log`, and polls `/v2/rpc/health`. Override `NAKAMA_BIN`, `NAKAMA_DB`, `NAKAMA_SERVER_KEY`, `NAKAMA_HTTP_KEY` and `LUDO_LOG_DIR` via environment variables. Because the Godot client stores its server URL on the home screen, the same script works with a quick tunnel or a permanent domain — no client rebuild is needed when the tunnel URL changes.
 
 For an always-on machine, run `nakama` as a service: `systemd` on Linux (see the unit example in the [Linux install guide](https://heroiclabs.com/docs/nakama/getting-started/install/linux/)), `launchd`/`brew services` on macOS, or a Windows service/startup task.
 

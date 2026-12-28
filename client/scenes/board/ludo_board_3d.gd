@@ -14,12 +14,17 @@ const REACTIONS: Array[Dictionary] = [
 	{"id": "clap", "label": "👏 Clap"},
 ]
 
-const DEFAULT_SERVER_URL := "https://charms-presentations-implies-responding.trycloudflare.com"
+const DEFAULT_SERVER_URL := "http://127.0.0.1:7350"
 
 var _prefs: Dictionary = {}
 var _profile: Dictionary = {}
 var _confetti: ConfettiOverlay
-var _home_progress_label: Label
+var _home_progress_card: ProgressionCard
+var _home_rules_btn: Button
+var _home_motion_btn: Button
+var _home_resume_btn: Button
+var _rules_legend: RulesLegend
+var _reset_armed: bool = false
 var _result_reward_label: Label
 var _result_xp_bar: ProgressBar
 var _result_level_label: Label
@@ -109,6 +114,8 @@ var _switch_game_btn: Button
 var _switch_confirm: ConfirmationDialog
 var _status_panel: PanelContainer
 var _status_label: Label
+var _turn_timer_bar: ProgressBar
+var _turn_timer_left: float = Tokens.TURN_TIMEOUT_SEC
 
 var _home_title_label: Label
 var _home_game_ludo_btn: Button
@@ -142,6 +149,7 @@ var _lobby_status_label: Label
 var _legal_now: Array[int] = []
 var _active_seat: int = 0
 var _animating: bool = false
+var _event_queue := BoardEventQueue.new()
 
 
 func _ready() -> void:
@@ -157,6 +165,8 @@ func _ready() -> void:
 	_blocks = bool(_prefs["blocks"])
 	_auto_move = bool(_prefs["auto_move"])
 	_game_type = str(_prefs.get("game_type", "ludo"))
+	_server_url = str(_prefs.get("server_url", DEFAULT_SERVER_URL))
+	_reduce_motion = bool(_prefs.get("reduce_motion", false))
 
 	_audio = TabletopAudio.new()
 	add_child(_audio)
@@ -211,9 +221,30 @@ func _ready() -> void:
 	_build_hud()
 	_build_squircles()
 	_build_home_overlay()
+	_rules_legend = RulesLegend.create()
+	add_child(_rules_legend)
+	_rules_legend.closed.connect(func() -> void:
+		_prefs["rules_seen"] = true
+		_save_prefs()
+	)
 	_build_lobby_overlay()
 	_build_result_overlay()
 	_build_online_session()
+	_online_session.server_url = _server_url
+	_online_session.server_key = str(_prefs.get("server_key", ""))
+	_home_resume_btn = MenuWidgets.make_icon_button(null, "Resume room", 0)
+	_home_resume_btn.custom_minimum_size = Vector2(0, Tokens.TOUCH_MIN)
+	_home_resume_btn.visible = _online_session.has_saved_session()
+	_home_resume_btn.pressed.connect(func() -> void:
+		_home_error_label.text = "Resuming room..."
+		if not _online_session.resume_saved_session():
+			_home_error_label.text = "No saved room to resume."
+	)
+	var online_host := _home_error_label.get_parent() as VBoxContainer
+	if online_host != null:
+		var idx := online_host.get_child_index(_home_error_label)
+		online_host.add_child(_home_resume_btn)
+		online_host.move_child(_home_resume_btn, idx)
 	_apply_board_theme(_board_theme_idx, false)
 	_apply_pawn_style(_pawn_style_idx, false)
 	_set_hex_mode(_player_count > 4)
@@ -233,6 +264,8 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(func() -> void: _update_camera(false))
 	_update_camera(false)
 	_set_menu_mode(true)
+	if not bool(_prefs.get("rules_seen", false)):
+		_rules_legend.show_legend(_game_type)
 	_check_invite_link()
 
 
@@ -271,6 +304,20 @@ func _process(delta: float) -> void:
 	if _in_menu and not _reduce_motion and not _orbit_dragging and not OS.has_feature("web"):
 		_orbit_yaw += delta * 0.14
 		_apply_orbit_camera()
+	_drain_online_events()
+	_update_turn_timer(delta)
+
+
+func _update_turn_timer(delta: float) -> void:
+	if _turn_timer_bar == null:
+		return
+	var active := _is_online and not _in_menu and not _animating \
+		and (_current_phase() == "await_roll" or _current_phase() == "await_move")
+	_turn_timer_bar.visible = active
+	if not active:
+		return
+	_turn_timer_left = maxf(0.0, _turn_timer_left - delta)
+	_turn_timer_bar.value = _turn_timer_left
 
 
 func _players_for_count(count: int) -> Array[int]:
@@ -977,6 +1024,9 @@ func _save_prefs() -> void:
 	_prefs["blocks"] = _blocks
 	_prefs["auto_move"] = _auto_move
 	_prefs["game_type"] = _game_type
+	_prefs["server_url"] = _server_url
+	_prefs["server_key"] = str(_prefs.get("server_key", ""))
+	_prefs["reduce_motion"] = _reduce_motion
 	GameThemes.save_prefs(_prefs)
 
 
@@ -1299,6 +1349,14 @@ func _build_hud() -> void:
 	_status_label.add_theme_font_size_override("font_size", 15)
 	_status_panel.add_child(_status_label)
 
+	_turn_timer_bar = MenuWidgets.make_xp_bar(Tokens.TURN_TIMER_HEIGHT)
+	_turn_timer_bar.max_value = Tokens.TURN_TIMEOUT_SEC
+	_turn_timer_bar.value = Tokens.TURN_TIMEOUT_SEC
+	_turn_timer_bar.visible = false
+	_turn_timer_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_turn_timer_bar.add_theme_stylebox_override("fill", MenuWidgets.make_button_style(Tokens.GOLD, Tokens.GOLD, 3))
+	status_center.add_child(_turn_timer_bar)
+
 	var btn_row := HBoxContainer.new()
 	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	btn_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1488,10 +1546,26 @@ func _build_home_overlay() -> void:
 	subtitle.add_theme_font_size_override("font_size", 14)
 	col.add_child(subtitle)
 
-	_home_progress_label = Label.new()
-	_home_progress_label.add_theme_color_override("font_color", Tokens.GOLD)
-	_home_progress_label.add_theme_font_size_override("font_size", Tokens.FONT_SMALL)
-	col.add_child(_home_progress_label)
+	_home_progress_card = ProgressionCard.create(_reduce_motion)
+	_home_progress_card.reset_requested.connect(_on_reset_progress_pressed)
+	col.add_child(_home_progress_card)
+
+	var options_row := HBoxContainer.new()
+	options_row.add_theme_constant_override("separation", Tokens.SPACE)
+	col.add_child(options_row)
+	_home_rules_btn = MenuWidgets.make_icon_button(null, "? Rules", 100)
+	_home_rules_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_home_rules_btn.pressed.connect(_on_rules_pressed)
+	options_row.add_child(_home_rules_btn)
+	_home_motion_btn = MenuWidgets.make_icon_button(null, "Motion", 100)
+	_home_motion_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_home_motion_btn.pressed.connect(func() -> void:
+		_reduce_motion = not _reduce_motion
+		_home_progress_card.set_reduce_motion(_reduce_motion)
+		_save_prefs()
+		_refresh_home_buttons()
+	)
+	options_row.add_child(_home_motion_btn)
 
 	_home_name_input = LineEdit.new()
 	_home_name_input.text = _player_name
@@ -1562,6 +1636,7 @@ func _build_home_overlay() -> void:
 					Progression.save_profile(_profile)
 					_audio.play_fanfare()
 					_confetti.burst(_reduce_motion)
+					_home_progress_card.pulse_coins()
 					_home_error_label.text = "Unlocked %s!" % str(GameThemes.BOARD_THEMES[idx]["label"])
 				else:
 					var need := Progression.cost_for("board", bid) - int(_profile.get("coins", 0))
@@ -1595,6 +1670,7 @@ func _build_home_overlay() -> void:
 					Progression.save_profile(_profile)
 					_audio.play_fanfare()
 					_confetti.burst(_reduce_motion)
+					_home_progress_card.pulse_coins()
 					_home_error_label.text = "Unlocked %s!" % str(GameThemes.PAWN_STYLES[idx]["label"])
 				else:
 					var need := Progression.cost_for("pawn", pid) - int(_profile.get("coins", 0))
@@ -1665,7 +1741,15 @@ func _build_home_overlay() -> void:
 	_online_url_input.text = _server_url
 	_online_url_input.placeholder_text = "Server URL (https://...)"
 	_online_url_input.custom_minimum_size = Vector2(0, 34)
-	_online_url_input.text_changed.connect(func(new_text: String) -> void: _server_url = new_text.strip_edges())
+	_online_url_input.text_changed.connect(func(new_text: String) -> void: _server_url = new_text.strip_edges().trim_suffix("/"))
+	var _commit_url := func() -> void:
+		if OnlineSession.normalise_url(_server_url).is_empty():
+			_server_url = DEFAULT_SERVER_URL
+			_online_url_input.text = _server_url
+		_prefs["server_url"] = _server_url
+		GameThemes.save_prefs(_prefs)
+	_online_url_input.text_submitted.connect(func(_text: String) -> void: _commit_url.call())
+	_online_url_input.focus_exited.connect(_commit_url)
 	col.add_child(_online_url_input)
 
 	var create_btn := Button.new()
@@ -1673,6 +1757,9 @@ func _build_home_overlay() -> void:
 	create_btn.custom_minimum_size = Vector2(0, 42)
 	_style_button(create_btn, Color(0.14, 0.38, 0.30, 0.95), Tokens.BOARD, Color("3fa882"), 14, 8)
 	create_btn.pressed.connect(func() -> void:
+		if OnlineSession.normalise_url(_server_url).is_empty():
+			_home_error_label.text = "Enter a server URL starting with https:// or http://."
+			return
 		_home_error_label.text = "Creating room..."
 		_online_session.connect_and_create(_server_url, _blocks, _player_name, _game_type)
 	)
@@ -1695,7 +1782,7 @@ func _build_home_overlay() -> void:
 	_style_button(join_btn, Color(0.14, 0.17, 0.24, 0.95), Tokens.BOARD, Color("f2b21b"), 12, 8)
 	join_btn.pressed.connect(func() -> void:
 		var code := _online_code_input.text.strip_edges().to_upper()
-		if code.length() != 6:
+		if not OnlineSession.is_valid_room_code(code):
 			_home_error_label.text = "Enter the 6-character room code."
 			return
 		_home_error_label.text = "Joining room %s..." % code
@@ -1754,9 +1841,10 @@ func _refresh_home_buttons() -> void:
 			p_label += " (%d)" % Progression.cost_for("pawn", pid)
 		_home_pawn_btns[i].text = p_label
 		_style_button(_home_pawn_btns[i], active_bg if is_sel else idle_bg, active_fg if is_sel else idle_fg, act_b if is_sel else idle_b, 8, 6)
-	if _home_progress_label != null:
-		var lvl := Progression.level_for_xp(int(_profile.get("xp", 0)))
-		_home_progress_label.text = "Level %d  ·  %d coins  ·  %d wins" % [lvl, int(_profile.get("coins", 0)), int(_profile.get("wins", 0))]
+	if _home_progress_card != null:
+		_home_progress_card.set_profile(_profile)
+	if _home_motion_btn != null:
+		_home_motion_btn.text = "Reduce motion: On" if _reduce_motion else "Motion: Full"
 
 	_home_blocks_btn.text = "Blocks: On" if _blocks else "Blocks: Off"
 	_style_button(_home_blocks_btn, active_bg if _blocks else idle_bg, active_fg if _blocks else idle_fg, act_b if _blocks else idle_b, 8, 6)
@@ -1766,6 +1854,29 @@ func _refresh_home_buttons() -> void:
 		var tier_val := _graphics_tier if _graphics_tier >= 0 else GraphicsTuner.classify_tier(GraphicsTuner.detect_hardware())
 		_home_quality_btn.text = "Quality: %s (tap to cycle)" % GraphicsTuner.TIER_NAMES[tier_val]
 		_style_button(_home_quality_btn, idle_bg, idle_fg, act_b if tier_val == GraphicsTuner.TIER_ULTRA else idle_b, 10, 6)
+
+
+func _on_rules_pressed() -> void:
+	if _rules_legend != null:
+		_rules_legend.show_legend(_game_type)
+
+
+func _on_reset_progress_pressed() -> void:
+	if not _reset_armed:
+		_reset_armed = true
+		_home_error_label.text = "Tap Reset again to clear coins, XP and unlocks."
+		return
+	_reset_armed = false
+	_profile = Progression.reset_profile()
+	if _board_theme_idx > 0:
+		_board_theme_idx = 0
+	if _pawn_style_idx > 0:
+		_pawn_style_idx = 0
+	_apply_board_theme(_board_theme_idx, false)
+	_apply_pawn_style(_pawn_style_idx, false)
+	_save_prefs()
+	_refresh_home_buttons()
+	_home_error_label.text = "Progress reset."
 
 
 func _build_lobby_overlay() -> void:
@@ -1892,15 +2003,25 @@ func _build_online_session() -> void:
 	_online_session.room_ready.connect(func(code: String, _mid: String, _url: String) -> void:
 		_is_online = true
 		_lobby_code_label.text = code
+		if _home_resume_btn != null:
+			_home_resume_btn.visible = true
 		_home_overlay.visible = false
 		_lobby_overlay.visible = true
 		_home_error_label.text = ""
 	)
 	_online_session.lobby_updated.connect(_on_lobby_updated)
-	_online_session.state_changed.connect(_on_state_changed)
-	_online_session.rolled.connect(_on_rolled)
-	_online_session.moved.connect(_on_moved)
-	_online_session.ended.connect(_on_ended)
+	_online_session.state_changed.connect(func(state: Dictionary) -> void:
+		_enqueue_online_event("state", {"state": state, "seq": int(_online_session.get_event_seq())}))
+	_online_session.rolled.connect(func(seat: int, value: int, legal: Array[int]) -> void:
+		_enqueue_online_event("rolled", {"seat": seat, "value": value, "legal": legal, "seq": int(_online_session.get_event_seq())}))
+	_online_session.moved.connect(func(seat: int, token_id: int, path: Array[int], captured: Array[Dictionary]) -> void:
+		_enqueue_online_event("moved", {"seat": seat, "token": token_id, "path": path, "captured": captured, "seq": int(_online_session.get_event_seq())}))
+	_online_session.ended.connect(func(order: Array[int]) -> void:
+		_enqueue_online_event("ended", {"order": order, "seq": int(_online_session.get_event_seq())}))
+	_online_session.reconnecting.connect(func() -> void:
+		_set_status("Connection lost. Reconnecting..."))
+	_online_session.reconnected.connect(func() -> void:
+		_set_status("Reconnected"))
 	_online_session.emoted.connect(_on_emoted)
 	_online_session.voice_received.connect(func(seat: int, pcm_b64: String) -> void:
 		_voice.play_remote(seat, pcm_b64)
@@ -1928,6 +2049,8 @@ func _friendly_error(code: String) -> String:
 
 
 func _on_online_failed(code: String) -> void:
+	if _home_resume_btn != null:
+		_home_resume_btn.visible = _online_session.has_saved_session()
 	var msg := _friendly_error(code)
 	if _home_overlay.visible:
 		_home_error_label.text = msg
@@ -1940,6 +2063,7 @@ func _on_online_failed(code: String) -> void:
 func _on_online_game_changed(next_game: String) -> void:
 	_bot_gen += 1
 	_animating = false
+	_event_queue.clear()
 	_set_game_type(next_game, false)
 	if _lobby_game_label != null:
 		_lobby_game_label.text = "Game: Snake & Ladder" if next_game == "snakes" else "Game: Ludo"
@@ -2113,6 +2237,7 @@ func _build_result_overlay() -> void:
 func _set_menu_mode(menu: bool) -> void:
 	_bot_gen += 1
 	_animating = false
+	_event_queue.clear()
 	if menu and _is_online and _online_session != null:
 		_online_session.leave()
 		_is_online = false
@@ -2200,6 +2325,30 @@ func _toggle_mode() -> void:
 	_start_match()
 
 
+## Serialise online events by server seq so a pawn hop never races the next die roll.
+func _enqueue_online_event(kind: String, data: Dictionary) -> void:
+	_event_queue.push(kind, data)
+
+
+func _drain_online_events() -> void:
+	_event_queue.set_animating(_animating)
+	_event_queue.set_paused(_in_menu)
+	var ev := _event_queue.pop()
+	if ev.is_empty():
+		return
+	var kind := str(ev["kind"])
+	var data: Dictionary = ev["data"]
+	match kind:
+		"state":
+			_on_state_changed(data["state"])
+		"rolled":
+			_on_rolled(int(data["seat"]), int(data["value"]), data["legal"])
+		"moved":
+			_on_moved(int(data["seat"]), int(data["token"]), data["path"], data["captured"])
+		"ended":
+			_on_ended(data["order"])
+
+
 func _schedule(delay: float, action: Callable) -> void:
 	var gen := _bot_gen
 	var tw := create_tween()
@@ -2275,6 +2424,9 @@ func _update_turn_yard_ring(seat: int) -> void:
 func _on_state_changed(state: Dictionary) -> void:
 	if _in_menu or state.is_empty() or _animating:
 		return
+	_turn_timer_left = Tokens.TURN_TIMEOUT_SEC
+	if _turn_timer_bar != null:
+		_turn_timer_bar.value = _turn_timer_left
 	_active_seat = int(state["turn"])
 	_sync_all_tokens(state)
 	_set_legal_highlights(-1, [])
@@ -2328,7 +2480,7 @@ func _on_rolled(seat: int, value: int, legal: Array[int]) -> void:
 		_set_legal_highlights(-1, [])
 		_animating = true
 		_roll_button.disabled = true
-		_schedule(0.85 if not _reduce_motion else 0.15, func() -> void:
+		_schedule(Die3D.ROLL_DURATION if not _reduce_motion else 0.0, func() -> void:
 			_animating = false
 			_on_state_changed(_current_state())
 		)
@@ -2378,6 +2530,10 @@ func _on_moved(seat: int, token_index: int, path: Array[int], captured: Array[Di
 				_on_ended(end_order)
 		return
 
+	if _game_type == "snakes" and not path.is_empty():
+		_animate_snakes_move(seat, token_index, path)
+		return
+
 	_animating = true
 	_roll_button.disabled = true
 	var tween := create_tween()
@@ -2418,6 +2574,64 @@ func _on_moved(seat: int, token_index: int, path: Array[int], captured: Array[Di
 			_set_status("%s captured a piece" % _seat_title(seat))
 		else:
 			_set_status("")
+		_on_state_changed(_current_state())
+	)
+
+
+## Slides the pawn along the drawn snake curve or ladder rails instead of teleporting.
+func _animate_snakes_move(seat: int, token_index: int, path: Array[int]) -> void:
+	_animating = true
+	_roll_button.disabled = true
+	var tok: TokenMesh = _tokens["%d:%d" % [seat, token_index]]
+	var offset := SnakesBoardLayout.token_world_position(seat, path[0]) - SnakesBoardLayout.square_world_position(path[0])
+	var jump_from := -1
+	var jump_to := -1
+	var jump_kind := ""
+	if path.size() >= 2:
+		var last := path[path.size() - 1]
+		var prev := path[path.size() - 2]
+		if SnakesRules.LADDERS.has(prev) and int(SnakesRules.LADDERS[prev]) == last:
+			jump_from = prev
+			jump_to = last
+			jump_kind = "ladder"
+		elif SnakesRules.SNAKES.has(prev) and int(SnakesRules.SNAKES[prev]) == last:
+			jump_from = prev
+			jump_to = last
+			jump_kind = "snake"
+
+	var tween := create_tween()
+	var walk_end := path.size() - 1 if jump_from != -1 else path.size()
+	for i in range(walk_end):
+		var dest := _token_pos(seat, token_index, path[i])
+		var peak := dest + Vector3(0.0, 0.38, 0.0)
+		tween.tween_property(tok, "position", peak, HOP_DURATION * 0.40)\
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tween.tween_property(tok, "position", dest, HOP_DURATION * 0.44)\
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tween.tween_callback(func() -> void: _audio.play_clack())
+
+	if jump_kind == "ladder":
+		var from_pos := SnakesBoardLayout.square_world_position(jump_from, SnakesBoardLayout.BOARD_TOP_Y + Tokens.TILE_HEIGHT) + offset
+		var to_pos := SnakesBoardLayout.square_world_position(jump_to, SnakesBoardLayout.BOARD_TOP_Y + Tokens.TILE_HEIGHT) + offset
+		tween.tween_callback(func() -> void: _audio.play_chime(); _set_status("Ladder! Climbing up"))
+		tween.tween_property(tok, "position", from_pos, 0.02)
+		tween.tween_property(tok, "position", to_pos, 0.65)\
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	elif jump_kind == "snake":
+		var keys := SnakesRules.SNAKES.keys()
+		var curve := Curve3D.new()
+		var seed_idx := maxi(0, keys.find(jump_from))
+		var points := SnakesBoardBuilder.snake_centerline(jump_from, jump_to, seed_idx, 48)
+		for pt: Vector3 in points:
+			curve.add_point(pt + offset + Vector3(0.0, Tokens.TILE_HEIGHT, 0.0))
+		tween.tween_callback(func() -> void: _audio.play_chime(); _set_status("Snake bite! Sliding down"))
+		tween.tween_method(func(t: float) -> void: tok.position = curve.sample_baked(t), 0.0, 1.0, 0.72)\
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+
+	tween.tween_callback(func() -> void:
+		tok.position = _token_pos(seat, token_index, path[path.size() - 1])
+		_animating = false
+		_set_status("")
 		_on_state_changed(_current_state())
 	)
 

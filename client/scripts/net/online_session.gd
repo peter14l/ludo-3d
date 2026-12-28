@@ -16,9 +16,14 @@ signal voice_received(seat: int, pcm_b64: String)
 signal rtc_signal_received(from_seat: int, kind: String, data: String)
 signal game_changed(game_type: String)
 signal video_received(seat: int, jpg_b64: String)
+signal reconnecting()
+signal reconnected()
 
 const PROTOCOL_VERSION := 2
 const DEVICE_ID_PATH := "user://device_id.txt"
+const SESSION_CACHE_PATH := "user://online_session.cfg"
+const MAX_RECONNECT_ATTEMPTS := 10
+const ROOM_CODE_ALPHABET := "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
 
 const OP_SNAPSHOT := 1
 const OP_START := 2
@@ -58,8 +63,15 @@ var _pending_blocks: bool = false
 var _pending_game: String = "ludo"
 var _game_type: String = "ludo"
 var _pending_code: String = ""
-var _req_stage: String = "" # "auth" | "create" | "resolve"
+var _req_stage: String = "" # "auth" | "create" | "resolve" | "account"
 var _ended_emitted: bool = false
+var _pending_roll: bool = false
+var _pending_move: int = -1
+var _pending_retry_seq: int = -1
+var _reconnect_attempts: int = 0
+var _reconnect_elapsed: float = 0.0
+var _reconnect_delay: float = 1.0
+var _intentional_close: bool = false
 
 
 func _ready() -> void:
@@ -133,6 +145,78 @@ func _decode_uid_from_jwt(jwt: String) -> String:
 	return ""
 
 
+static func normalise_url(raw: String) -> String:
+	var url := raw.strip_edges().trim_suffix("/")
+	if url.begins_with("http://") or url.begins_with("https://"):
+		return url
+	return ""
+
+
+static func is_valid_room_code(raw: String) -> bool:
+	var code := raw.strip_edges().to_upper()
+	if code.length() != 6:
+		return false
+	for i in range(code.length()):
+		if not ROOM_CODE_ALPHABET.contains(code[i]):
+			return false
+	return true
+
+
+func get_event_seq() -> int:
+	return _seq
+
+
+func has_saved_session() -> bool:
+	var cfg := ConfigFile.new()
+	if cfg.load(SESSION_CACHE_PATH) != OK:
+		return false
+	return not str(cfg.get_value("session", "matchId", "")).is_empty() \
+		and not str(cfg.get_value("session", "token", "")).is_empty()
+
+
+func resume_saved_session() -> bool:
+	var cfg := ConfigFile.new()
+	if cfg.load(SESSION_CACHE_PATH) != OK:
+		return false
+	_token = str(cfg.get_value("session", "token", ""))
+	_my_user_id = str(cfg.get_value("session", "userId", ""))
+	_match_id = str(cfg.get_value("session", "matchId", ""))
+	_room_code = str(cfg.get_value("session", "code", ""))
+	server_url = str(cfg.get_value("session", "serverUrl", server_url))
+	server_key = str(cfg.get_value("session", "serverKey", server_key))
+	_my_name = str(cfg.get_value("session", "name", _my_name))
+	if _token.is_empty() or _match_id.is_empty():
+		return false
+	_intentional_close = false
+	_reconnect_attempts = 0
+	_reconnect_delay = 1.0
+	_reconnect_elapsed = 0.0
+	_pending_action = "resume"
+	_phase = "lobby"
+	_state = {}
+	_seq = 0
+	_ended_emitted = false
+	room_ready.emit(_room_code, _match_id, get_invite_url())
+	_open_ws()
+	return true
+
+
+func clear_saved_session() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SESSION_CACHE_PATH))
+
+
+func _save_session() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("session", "token", _token)
+	cfg.set_value("session", "userId", _my_user_id)
+	cfg.set_value("session", "matchId", _match_id)
+	cfg.set_value("session", "code", _room_code)
+	cfg.set_value("session", "serverUrl", server_url)
+	cfg.set_value("session", "serverKey", server_key)
+	cfg.set_value("session", "name", _my_name)
+	cfg.save(SESSION_CACHE_PATH)
+
+
 func connect_and_create(url: String, blocks: bool = false, player_name: String = "", game_type: String = "ludo") -> void:
 	server_url = url.strip_edges().trim_suffix("/")
 	_pending_action = "create"
@@ -154,8 +238,12 @@ func connect_and_join(url: String, code: String, player_name: String = "") -> vo
 
 
 func _start_auth() -> void:
+	_intentional_close = false
+	_cancel_reconnect()
 	_close_ws()
 	_ended_emitted = false
+	_pending_roll = false
+	_pending_move = -1
 	_req_stage = "auth"
 	var basic := Marshalls.utf8_to_base64("%s:" % server_key)
 	var headers := ["Content-Type: application/json", "Authorization: Basic %s" % basic]
@@ -222,19 +310,41 @@ func _on_http_completed(result: int, response_code: int, _headers: PackedStringA
 		failed.emit("bad_request")
 		return
 	if payload.has("error"):
-		failed.emit(str(payload["error"]))
+		var err_code := str(payload["error"])
+		if err_code == "update_required":
+			clear_saved_session()
+		failed.emit(err_code)
 		return
 
 	if _req_stage == "create":
 		_match_id = str(payload.get("matchId", ""))
 		_room_code = str(payload.get("code", ""))
+		_save_session()
 		room_ready.emit(_room_code, _match_id, get_invite_url())
 		_open_ws()
 	elif _req_stage == "resolve":
 		_match_id = str(payload.get("matchId", ""))
 		_room_code = _pending_code
+		_save_session()
 		room_ready.emit(_room_code, _match_id, get_invite_url())
 		_open_ws()
+
+
+func _cancel_reconnect() -> void:
+	_reconnect_attempts = 0
+	_reconnect_delay = 0.0
+	_reconnect_elapsed = 0.0
+
+
+func _schedule_reconnect() -> void:
+	_reconnect_attempts += 1
+	if _reconnect_attempts > MAX_RECONNECT_ATTEMPTS:
+		clear_saved_session()
+		failed.emit("connection_lost")
+		return
+	_reconnect_delay = minf(8.0, pow(2.0, float(_reconnect_attempts - 1)))
+	_reconnect_elapsed = 0.0
+	reconnecting.emit()
 
 
 func _open_ws() -> void:
@@ -259,7 +369,12 @@ func _close_ws() -> void:
 	_ws_joined = false
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _reconnect_delay > 0.0 and not _intentional_close:
+		_reconnect_elapsed += delta
+		if _reconnect_elapsed >= _reconnect_delay:
+			_reconnect_elapsed = 0.0
+			_open_ws()
 	if _ws == null:
 		return
 	_ws.poll()
@@ -275,7 +390,9 @@ func _process(_delta: float) -> void:
 		var code := _ws.get_close_code()
 		_ws = null
 		_ws_joined = false
-		if code != 1000:
+		if code != 1000 and not _intentional_close and not _match_id.is_empty():
+			_schedule_reconnect()
+		elif not _intentional_close:
 			failed.emit("connection_lost")
 
 
@@ -320,6 +437,7 @@ func _handle_ws_packet(text: String) -> void:
 	match op:
 		OP_SNAPSHOT:
 			_seq = int(decoded.get("seq", _seq))
+			_pending_retry_seq = -1
 			_phase = str(decoded.get("phase", "lobby"))
 			var snap_game := "snakes" if str(decoded.get("game", "ludo")) == "snakes" else "ludo"
 			var game_switched := snap_game != _game_type
@@ -334,6 +452,10 @@ func _handle_ws_packet(text: String) -> void:
 				_state = decoded["state"]
 			else:
 				_state = {}
+			if _reconnect_attempts > 0:
+				_cancel_reconnect()
+				reconnected.emit()
+			_flush_pending_action()
 			if game_switched:
 				game_changed.emit(_game_type)
 			lobby_updated.emit(_seats, _host_id, _my_user_id, _phase)
@@ -356,6 +478,9 @@ func _handle_ws_packet(text: String) -> void:
 				legal.append(int(lv))
 			_last_roll = value
 			_last_legal = legal.duplicate()
+			if seat == _my_seat:
+				_pending_roll = false
+				_pending_retry_seq = -1
 			_phase = "await_move" if (_game_type != "snakes" and not legal.is_empty()) else "await_roll"
 			rolled.emit(seat, value, legal)
 		OP_MOVED:
@@ -370,6 +495,9 @@ func _handle_ws_packet(text: String) -> void:
 				if cv is Dictionary:
 					captured.append({"seat": int(cv["seat"]), "token": int(cv["token"])})
 			_last_legal = []
+			_pending_move = -1
+			_pending_roll = false
+			_pending_retry_seq = -1
 			moved.emit(m_seat, tok, path, captured)
 		OP_EMOTE:
 			emoted.emit(str(decoded.get("id", "")), int(decoded.get("seat", -1)))
@@ -390,7 +518,22 @@ func _handle_ws_packet(text: String) -> void:
 			if vid_seat >= 0 and not jpg.is_empty():
 				video_received.emit(vid_seat, jpg)
 		OP_ERROR:
+			_pending_roll = false
+			_pending_move = -1
+			_pending_retry_seq = -1
 			failed.emit(str(decoded.get("code", "bad_request")))
+
+
+func _flush_pending_action() -> void:
+	var is_my_turn := _my_seat >= 0 and int(_state.get("turn", -1)) == _my_seat
+	if not is_my_turn or _pending_retry_seq == _seq:
+		return
+	if _pending_roll and _phase == "await_roll":
+		_pending_retry_seq = _seq
+		_send_match_op(OP_ROLL, {"seq": _seq})
+	elif _pending_move >= 0 and _phase == "await_move":
+		_pending_retry_seq = _seq
+		_send_match_op(OP_MOVE, {"seq": _seq, "token": _pending_move})
 
 
 func start() -> void:
@@ -398,10 +541,14 @@ func start() -> void:
 
 
 func roll() -> void:
+	_pending_roll = true
+	_pending_retry_seq = _seq
 	_send_match_op(OP_ROLL, {"seq": _seq})
 
 
 func move(token: int) -> void:
+	_pending_move = token
+	_pending_retry_seq = _seq
 	_send_match_op(OP_MOVE, {"seq": _seq, "token": token})
 
 
@@ -431,8 +578,18 @@ func send_video(jpg_b64: String) -> void:
 
 
 func leave() -> void:
+	_intentional_close = true
+	_cancel_reconnect()
+	_pending_action = ""
+	_pending_roll = false
+	_pending_move = -1
+	clear_saved_session()
 	_close_ws()
 	_match_id = ""
+	_room_code = ""
+	_token = ""
+	_my_user_id = ""
+	_state = {}
 	_room_code = ""
 	_phase = "lobby"
 	_state = {}

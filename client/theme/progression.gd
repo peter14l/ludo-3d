@@ -4,7 +4,7 @@ extends RefCounted
 ## No stakes, entry fees, or cash prizes (per AGENTS.md).
 
 const XP_PER_LEVEL := 200
-const SETTINGS_PATH := "user://settings.cfg"
+const PROGRESS_PATH := "user://progress.cfg"
 
 const BOARD_COSTS := {
 	"walnut": 0,
@@ -98,34 +98,51 @@ static func try_unlock(profile: Dictionary, kind: String, item_id: String) -> bo
 	return true
 
 
-static func load_profile() -> Dictionary:
-	var profile := {
+static func _fresh_profile() -> Dictionary:
+	return {
 		"coins": 0,
 		"xp": 0,
 		"wins": 0,
 		"unlocked_boards": ["walnut"],
 		"unlocked_pawns": ["heirloom"],
 	}
+
+
+static func _read_section(cfg: ConfigFile, section: String, profile: Dictionary) -> void:
+	profile["coins"] = maxi(0, int(cfg.get_value(section, "coins", 0)))
+	profile["xp"] = maxi(0, int(cfg.get_value(section, "xp", 0)))
+	profile["wins"] = maxi(0, int(cfg.get_value(section, "wins", 0)))
+	var b_val: Variant = cfg.get_value(section, "unlocked_boards", ["walnut"])
+	var p_val: Variant = cfg.get_value(section, "unlocked_pawns", ["heirloom"])
+	if b_val is Array:
+		profile["unlocked_boards"] = b_val
+	if p_val is Array:
+		profile["unlocked_pawns"] = p_val
+
+
+static func load_profile() -> Dictionary:
+	var profile := _fresh_profile()
 	var cfg := ConfigFile.new()
-	if cfg.load(SETTINGS_PATH) == OK:
-		profile["coins"] = maxi(0, int(cfg.get_value("progress", "coins", 0)))
-		profile["xp"] = maxi(0, int(cfg.get_value("progress", "xp", 0)))
-		profile["wins"] = maxi(0, int(cfg.get_value("progress", "wins", 0)))
-		var b_val: Variant = cfg.get_value("progress", "unlocked_boards", ["walnut"])
-		var p_val: Variant = cfg.get_value("progress", "unlocked_pawns", ["heirloom"])
-		if b_val is Array:
-			profile["unlocked_boards"] = b_val
-		if p_val is Array:
-			profile["unlocked_pawns"] = p_val
+	if cfg.load(PROGRESS_PATH) == OK:
+		_read_section(cfg, "progress", profile)
+	elif cfg.load("user://settings.cfg") == OK and cfg.has_section("progress"):
+		# Migrate legacy progression stored alongside preferences.
+		_read_section(cfg, "progress", profile)
+		save_profile(profile)
 	return profile
 
 
 static func save_profile(profile: Dictionary) -> void:
 	var cfg := ConfigFile.new()
-	cfg.load(SETTINGS_PATH)
 	cfg.set_value("progress", "coins", int(profile.get("coins", 0)))
 	cfg.set_value("progress", "xp", int(profile.get("xp", 0)))
 	cfg.set_value("progress", "wins", int(profile.get("wins", 0)))
 	cfg.set_value("progress", "unlocked_boards", profile.get("unlocked_boards", ["walnut"]))
 	cfg.set_value("progress", "unlocked_pawns", profile.get("unlocked_pawns", ["heirloom"]))
-	cfg.save(SETTINGS_PATH)
+	cfg.save(PROGRESS_PATH)
+
+
+static func reset_profile() -> Dictionary:
+	var fresh := _fresh_profile()
+	save_profile(fresh)
+	return fresh

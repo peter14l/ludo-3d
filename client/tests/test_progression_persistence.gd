@@ -1,13 +1,26 @@
 extends RefCounted
-## Verifies Progression and GameThemes share user://settings.cfg without losing either section.
+## Verifies progression lives in user://progress.cfg, migrates from settings.cfg, and survives prefs saves.
 
 const SETTINGS_PATH := "user://settings.cfg"
+const PROGRESS_PATH := "user://progress.cfg"
 
 
 func run() -> Array[String]:
 	var failures: Array[String] = []
 	var had_file := FileAccess.file_exists(SETTINGS_PATH)
 	var backup := FileAccess.get_file_as_bytes(SETTINGS_PATH) if had_file else PackedByteArray()
+	var had_prog := FileAccess.file_exists(PROGRESS_PATH)
+	var prog_backup := FileAccess.get_file_as_bytes(PROGRESS_PATH) if had_prog else PackedByteArray()
+
+	# Legacy migration: a [progress] section in settings.cfg moves to progress.cfg.
+	var legacy := ConfigFile.new()
+	legacy.load(SETTINGS_PATH)
+	legacy.set_value("progress", "coins", 77)
+	legacy.save(SETTINGS_PATH)
+	if FileAccess.file_exists(PROGRESS_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(PROGRESS_PATH))
+	if int(Progression.load_profile()["coins"]) != 77:
+		failures.append("legacy progression did not migrate")
 
 	var profile := Progression.load_profile()
 	profile["coins"] = 220
@@ -44,10 +57,17 @@ func run() -> Array[String]:
 	var final_prefs := GameThemes.load_prefs()
 	if str(final_prefs["player_name"]) != "Tester" or int(final_prefs["board_theme"]) != 1:
 		failures.append("second profile save wiped prefs")
+	if int(Progression.reset_profile()["coins"]) != 0:
+		failures.append("reset_profile did not clear coins")
 
 	if had_file:
 		var f := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
 		f.store_buffer(backup)
 	else:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SETTINGS_PATH))
+	if had_prog:
+		var pf := FileAccess.open(PROGRESS_PATH, FileAccess.WRITE)
+		pf.store_buffer(prog_backup)
+	else:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(PROGRESS_PATH))
 	return failures

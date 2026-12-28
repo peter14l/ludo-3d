@@ -219,6 +219,23 @@ static func _add_ladder(
 		parent.add_child(rung)
 
 
+## Returns the exact centreline used to draw the snake, for token slide animations.
+static func snake_centerline(head_sq: int, tail_sq: int, seed_idx: int = 0, rings: int = 48) -> Array[Vector3]:
+	var head := SnakesBoardLayout.square_world_position(head_sq, SnakesBoardLayout.BOARD_TOP_Y + 0.10)
+	var tail := SnakesBoardLayout.square_world_position(tail_sq, SnakesBoardLayout.BOARD_TOP_Y + 0.07)
+	var dir := tail - head
+	var flat_dir := Vector3(dir.x, 0.0, dir.z).normalized()
+	var side := Vector3(-flat_dir.z, 0.0, flat_dir.x)
+	var wave_sign := 1.0 if (seed_idx % 2 == 0) else -1.0
+	var points: Array[Vector3] = []
+	for i in range(rings + 1):
+		var t := float(i) / float(rings)
+		var wave := sin(t * PI * 3.0) * 0.28 * wave_sign * sin(t * PI)
+		var lift := sin(t * PI) * 0.035
+		points.append(head.lerp(tail, t) + side * wave + Vector3(0.0, lift, 0.0))
+	return points
+
+
 static func _add_snake(
 	parent: Node3D,
 	head_sq: int,
@@ -235,7 +252,6 @@ static func _add_snake(
 		return
 	var flat_dir := Vector3(dir.x, 0.0, dir.z).normalized()
 	var side := Vector3(-flat_dir.z, 0.0, flat_dir.x)
-	var wave_sign := 1.0 if (seed_idx % 2 == 0) else -1.0
 
 	var body_mat := StandardMaterial3D.new()
 	body_mat.albedo_color = body_color
@@ -245,13 +261,10 @@ static func _add_snake(
 	# One continuous smoothly-shaded tube along a sinuous curve: no segmented joints.
 	var rings := maxi(32, int(round(length * 10.0)))
 	var radial := 14
-	var centerline: Array[Vector3] = []
+	var centerline := snake_centerline(head_sq, tail_sq, seed_idx, rings)
 	var radii: Array[float] = []
 	for i in range(rings + 1):
 		var t := float(i) / float(rings)
-		var wave := sin(t * PI * 3.0) * 0.28 * wave_sign * sin(t * PI)
-		var lift := sin(t * PI) * 0.035
-		centerline.append(head.lerp(tail, t) + side * wave + Vector3(0.0, lift, 0.0))
 		var taper := lerpf(0.095, 0.036, t)
 		var end_round := minf(1.0, minf(t, 1.0 - t) * 18.0)
 		radii.append(taper * sqrt(maxf(0.002, end_round)))

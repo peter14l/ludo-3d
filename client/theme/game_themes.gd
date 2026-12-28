@@ -78,6 +78,10 @@ static func load_prefs() -> Dictionary:
 		"blocks": false,
 		"auto_move": true,
 		"game_type": "ludo",
+		"server_url": "http://127.0.0.1:7350",
+		"server_key": OS.get_environment("NAKAMA_SERVER_KEY").strip_edges(),
+		"reduce_motion": false,
+		"rules_seen": false,
 	}
 	if cfg.load(SETTINGS_PATH) == OK:
 		prefs["player_name"] = str(cfg.get_value("profile", "player_name", "You")).strip_edges().left(18)
@@ -91,6 +95,11 @@ static func load_prefs() -> Dictionary:
 		prefs["auto_move"] = bool(cfg.get_value("game", "auto_move", true))
 		var gt := str(cfg.get_value("game", "game_type", "ludo"))
 		prefs["game_type"] = "snakes" if gt == "snakes" else "ludo"
+		var url := str(cfg.get_value("online", "server_url", "http://127.0.0.1:7350")).strip_edges().trim_suffix("/")
+		prefs["server_url"] = url if url.begins_with("http://") or url.begins_with("https://") else "http://127.0.0.1:7350"
+		prefs["server_key"] = str(cfg.get_value("online", "server_key", OS.get_environment("NAKAMA_SERVER_KEY").strip_edges()))
+		prefs["reduce_motion"] = bool(cfg.get_value("accessibility", "reduce_motion", false))
+		prefs["rules_seen"] = bool(cfg.get_value("accessibility", "rules_seen", false))
 	return prefs
 
 
@@ -109,4 +118,9 @@ static func save_prefs(prefs: Dictionary) -> void:
 	cfg.set_value("game", "auto_move", bool(prefs.get("auto_move", true)))
 	var gt := "snakes" if str(prefs.get("game_type", "ludo")) == "snakes" else "ludo"
 	cfg.set_value("game", "game_type", gt)
+	var url := str(prefs.get("server_url", "http://127.0.0.1:7350")).strip_edges().trim_suffix("/")
+	cfg.set_value("online", "server_url", url if url.begins_with("http://") or url.begins_with("https://") else "http://127.0.0.1:7350")
+	cfg.set_value("online", "server_key", str(prefs.get("server_key", "")))
+	cfg.set_value("accessibility", "reduce_motion", bool(prefs.get("reduce_motion", false)))
+	cfg.set_value("accessibility", "rules_seen", bool(prefs.get("rules_seen", false)))
 	cfg.save(SETTINGS_PATH)
