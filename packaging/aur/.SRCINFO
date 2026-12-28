@@ -1,0 +1,17 @@
+pkgbase = ludo-3d-bin
+	pkgdesc = Cross-platform 3D Ludo with private online rooms (2-6 players)
+	pkgver = 0.1.4
+	pkgrel = 1
+	url = https://github.com/peter14l/ludo-3d
+	arch = x86_64
+	license = MIT
+	depends = glibc
+	depends = libx11
+	depends = libxcursor
+	depends = libxrandr
+	depends = libxi
+	depends = vulkan-icd-loader
+	source = https://github.com/peter14l/ludo-3d/releases/download/v0.1.4/ludo-linux-x86_64.tar.gz
+	sha256sums = 8607a47b3dbf7b6d1ecb6d23ff4459dda8f7e21e166c3650409c15152236f0cc
+
+pkgname = ludo-3d-bin
