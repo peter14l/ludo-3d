@@ -93,6 +93,8 @@ static func load_prefs() -> Dictionary:
 
 static func save_prefs(prefs: Dictionary) -> void:
 	var cfg := ConfigFile.new()
+	# Keep other sections (such as [progress]) in the shared settings file.
+	cfg.load(SETTINGS_PATH)
 	cfg.set_value("profile", "player_name", str(prefs.get("player_name", "You")))
 	cfg.set_value("style", "squircle_size", int(prefs.get("squircle_size", 1)))
 	cfg.set_value("style", "graphics_tier", int(prefs.get("graphics_tier", -1)))
