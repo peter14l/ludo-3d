@@ -243,7 +243,7 @@ func _ready() -> void:
 	)
 	var online_host := _home_error_label.get_parent() as VBoxContainer
 	if online_host != null:
-		var idx := online_host.get_child_index(_home_error_label)
+		var idx: int = online_host.get_child_index(_home_error_label)
 		online_host.add_child(_home_resume_btn)
 		online_host.move_child(_home_resume_btn, idx)
 	_apply_board_theme(_board_theme_idx, false)
@@ -2619,9 +2619,9 @@ func _animate_snakes_move(seat: int, token_index: int, path: Array[int]) -> void
 		tween.tween_callback(func() -> void: _audio.play_clack())
 
 	if jump_kind == "ladder":
-		var from_pos := SnakesBoardLayout.square_world_position(jump_from, SnakesBoardLayout.BOARD_TOP_Y + Tokens.TILE_HEIGHT) + offset
-		var to_pos := SnakesBoardLayout.square_world_position(jump_to, SnakesBoardLayout.BOARD_TOP_Y + Tokens.TILE_HEIGHT) + offset
-		tween.tween_callback(func() -> void: _audio.play_chime(); _set_status("Ladder! Climbing up"))
+		var from_pos := SnakesBoardLayout.square_world_position(jump_from, SnakesBoardLayout.BOARD_TOP_Y + SnakesBoardLayout.TILE_HEIGHT) + offset
+		var to_pos := SnakesBoardLayout.square_world_position(jump_to, SnakesBoardLayout.BOARD_TOP_Y + SnakesBoardLayout.TILE_HEIGHT) + offset
+		tween.tween_callback(func() -> void: _audio.play_chime(); _set_status("Ladder — climbing up"))
 		tween.tween_property(tok, "position", from_pos, 0.02)
 		tween.tween_property(tok, "position", to_pos, 0.65)\
 			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
@@ -2631,8 +2631,8 @@ func _animate_snakes_move(seat: int, token_index: int, path: Array[int]) -> void
 		var seed_idx := maxi(0, keys.find(jump_from))
 		var points := SnakesBoardBuilder.snake_centerline(jump_from, jump_to, seed_idx, 48)
 		for pt: Vector3 in points:
-			curve.add_point(pt + offset + Vector3(0.0, Tokens.TILE_HEIGHT, 0.0))
-		tween.tween_callback(func() -> void: _audio.play_chime(); _set_status("Snake bite! Sliding down"))
+			curve.add_point(pt + offset + Vector3(0.0, SnakesBoardLayout.TILE_HEIGHT, 0.0))
+		tween.tween_callback(func() -> void: _audio.play_chime(); _set_status("Snake — sliding down"))
 		tween.tween_method(func(t: float) -> void: tok.position = curve.sample_baked(t), 0.0, 1.0, 0.72)\
 			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 

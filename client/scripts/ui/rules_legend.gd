@@ -72,7 +72,7 @@ static func create() -> RulesLegend:
 	col.add_child(body)
 	legend._body = body
 
-	var close := MenuWidgets.make_icon_button(null, "Got it", 140)
+	var close := MenuWidgets.make_icon_button(null, "Close rules", 140)
 	close.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	close.pressed.connect(func() -> void: legend.hide_legend())
 	MenuWidgets.attach_hover_pulse(close)
