@@ -7,6 +7,24 @@ const INK := Color("171c28")
 const GOLD := Color("f2b21b")
 const SUBTLE := Color("d2d7e2")
 const CREAM := Color("f4efe5")
+const TILE_LIGHT := Color("e6dec8")
+const TILE_DARK := Color("c9b997")
+const TILE_LADDER := Color("b8d2b2")
+const TILE_SNAKE := Color("dbb0a8")
+const TILE_GOAL := Color("f2c94c")
+const TILE_GROUT := Color("806c52")
+const TILE_INK := Color("3b2e20")
+const GOAL_INK := Color("5c3d00")
+const SNAKE_PALETTE: Array[Color] = [
+	Color("2c6e49"),
+	Color("9e2a2b"),
+	Color("3b5249"),
+	Color("b5651d"),
+	Color("264653"),
+	Color("7f2b3a"),
+	Color("3c6e71"),
+	Color("6d2e46"),
+]
 const SEAT_COLORS: Array[Color] = [
 	Color("c83c32"), # 0 Red
 	Color("1f7a52"), # 1 Green
