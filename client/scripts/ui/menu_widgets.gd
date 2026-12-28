@@ -6,15 +6,22 @@ static func make_panel_style(
 	bg: Color = Tokens.PANEL_BG,
 	border: Color = Tokens.PANEL_BORDER,
 	radius: int = Tokens.RADIUS,
-	border_width: int = 2,
-	pad: int = Tokens.SPACE_LG,
+	pad_x: int = Tokens.SPACE_LG,
+	pad_y: int = Tokens.SPACE,
+	border_width: int = 1,
 ) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
 	sb.border_color = border
 	sb.set_border_width_all(border_width)
 	sb.set_corner_radius_all(radius)
-	sb.set_content_margin_all(pad)
+	sb.corner_detail = 12
+	sb.anti_aliasing = true
+	sb.anti_aliasing_size = 1.6
+	sb.content_margin_left = pad_x
+	sb.content_margin_right = pad_x
+	sb.content_margin_top = pad_y
+	sb.content_margin_bottom = pad_y
 	return sb
 
 
@@ -94,3 +101,22 @@ static func make_icon_button(icon: Texture2D, caption: String, min_width: float 
 	btn.add_theme_stylebox_override("focus", make_button_style(Tokens.BUTTON_BG, Tokens.GOLD))
 	btn.add_theme_stylebox_override("disabled", make_button_style(Tokens.BUTTON_BG.darkened(0.3), Tokens.BUTTON_BORDER))
 	return btn
+
+
+static func attach_hover_pulse(btn: Button, reduce_motion: bool = false) -> void:
+	if reduce_motion:
+		return
+	btn.resized.connect(func() -> void: btn.pivot_offset = btn.size * 0.5)
+	btn.mouse_entered.connect(func() -> void:
+		if btn.disabled:
+			return
+		btn.pivot_offset = btn.size * 0.5
+		var tw := btn.create_tween()
+		tw.tween_property(btn, "scale", Vector2(1.035, 1.035), Tokens.PULSE_DURATION * 0.6)\
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	)
+	btn.mouse_exited.connect(func() -> void:
+		var tw := btn.create_tween()
+		tw.tween_property(btn, "scale", Vector2.ONE, Tokens.PULSE_DURATION * 0.6)\
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	)

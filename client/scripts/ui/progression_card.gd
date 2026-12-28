@@ -78,6 +78,7 @@ static func create(reduce_motion: bool = false) -> ProgressionCard:
 	var reset_btn := MenuWidgets.make_icon_button(null, "Reset", 64)
 	reset_btn.custom_minimum_size = Vector2(64, Tokens.TOUCH_MIN)
 	reset_btn.pressed.connect(func() -> void: card.reset_requested.emit())
+	MenuWidgets.attach_hover_pulse(reset_btn, reduce_motion)
 	row.add_child(reset_btn)
 	return card
 

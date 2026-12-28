@@ -56,6 +56,7 @@ static func create() -> RulesLegend:
 		var btn := MenuWidgets.make_icon_button(null, str(entry[1]), 120)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.pressed.connect(func() -> void: legend.show_game(str(entry[0])))
+		MenuWidgets.attach_hover_pulse(btn)
 		tabs.add_child(btn)
 		legend._tabs.append(btn)
 
@@ -74,6 +75,7 @@ static func create() -> RulesLegend:
 	var close := MenuWidgets.make_icon_button(null, "Got it", 140)
 	close.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	close.pressed.connect(func() -> void: legend.hide_legend())
+	MenuWidgets.attach_hover_pulse(close)
 	col.add_child(close)
 
 	legend.show_game("ludo")
@@ -119,7 +121,7 @@ class RulesDiagram extends Control:
 
 	func _draw() -> void:
 		var rect := Rect2(Vector2(24, 12), size - Vector2(48, 24))
-		draw_style_box(MenuWidgets.make_panel_style(Color(0.20, 0.16, 0.12, 0.9), Tokens.COIN_RIM, 10, 2, 0), rect)
+		draw_style_box(MenuWidgets.make_panel_style(Color(0.20, 0.16, 0.12, 0.9), Tokens.COIN_RIM, 10, 0, 0, 2), rect)
 		if _game == "snakes":
 			var cell := minf(rect.size.x, rect.size.y) / 10.0
 			var origin := rect.position + (rect.size - Vector2(cell * 10.0, cell * 10.0)) * 0.5

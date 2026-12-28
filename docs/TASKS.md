@@ -48,3 +48,12 @@ D1 is Shreyas, D2 is Niket. M1 rules (weeks 1-2), M2 3D board (3-5), M3 online (
 | T-061 | M6 | D2 | Privacy policy and account deletion | T-045 | Policy linked, deletion works |
 | T-062 | M6 | D1 | Release signing for Android and macOS | T-056 | Signed artifacts from CI |
 | T-063 | M6 | D2 | Closed test and feedback triage | T-062 | Issues filed and ranked |
+| T-064 | M7 | Both | 2–6 player Snake & Ladder and in-match game switcher (protocol 2) | T-009 | Both modes play online, vectors pass |
+| T-065 | M7 | D2 | Smooth Snake & Ladder tubes, rounded tiles, ladders and trim | T-064 | Continuous smooth-shaded snake meshes |
+| T-066 | M7 | D2 | Fix progression wipe on prefs save and split progress.cfg | T-054 | Migration and regression tests pass |
+| T-067 | M7 | D1 | Configurable server URL/key and local server script | T-046 | Client connects to any configured Nakama host |
+| T-068 | M7 | D1 | Ordered online events, pending-intent retries and reconnect | T-047 | Pawn hops never race the next die roll |
+| T-069 | M7 | D2 | Visual level, coin, XP and turn-timer HUD with hover motion | T-066 | Menu shows animated progression and turn countdown |
+| T-070 | M7 | D2 | Visual rules legend and reduce-motion setting | T-054, T-055 | First launch shows rules; setting persists |
+| T-071 | M7 | D2 | Snake bite and ladder climb token animations | T-064, T-065 | Tokens follow the drawn snake curve or ladder |
+| T-072 | M7 | D1 | OnlineSession, event-queue and menu widget tests | T-068 | Packet decode, seq ordering and UI tests pass |

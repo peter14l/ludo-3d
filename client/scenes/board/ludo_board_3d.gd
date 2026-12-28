@@ -234,6 +234,7 @@ func _ready() -> void:
 	_online_session.server_key = str(_prefs.get("server_key", ""))
 	_home_resume_btn = MenuWidgets.make_icon_button(null, "Resume room", 0)
 	_home_resume_btn.custom_minimum_size = Vector2(0, Tokens.TOUCH_MIN)
+	MenuWidgets.attach_hover_pulse(_home_resume_btn, _reduce_motion)
 	_home_resume_btn.visible = _online_session.has_saved_session()
 	_home_resume_btn.pressed.connect(func() -> void:
 		_home_error_label.text = "Resuming room..."
@@ -927,9 +928,9 @@ func _build_turn_yard_ring() -> void:
 	frame.size = Vector3(span, 0.025, span)
 	_turn_yard_ring.mesh = frame
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color("f2b21b")
+	mat.albedo_color = Tokens.GOLD
 	mat.emission_enabled = true
-	mat.emission = Color("f2b21b")
+	mat.emission = Tokens.GOLD
 	mat.emission_energy_multiplier = 0.65
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.albedo_color.a = 0.35
@@ -1134,29 +1135,20 @@ func _update_camera(animate: bool = true) -> void:
 
 
 func _make_panel_style(bg: Color, border: Color, radius: int = 12, pad_x: int = 16, pad_y: int = 10) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = bg
-	style.border_color = border
-	style.border_width_left = 1
-	style.border_width_right = 1
-	style.border_width_top = 1
-	style.border_width_bottom = 1
-	style.corner_radius_top_left = radius
-	style.corner_radius_top_right = radius
-	style.corner_radius_bottom_left = radius
-	style.corner_radius_bottom_right = radius
-	style.corner_detail = 12
-	style.anti_aliasing = true
-	style.anti_aliasing_size = 1.6
-	style.content_margin_left = pad_x
-	style.content_margin_right = pad_x
-	style.content_margin_top = pad_y
-	style.content_margin_bottom = pad_y
+	var style := MenuWidgets.make_panel_style(bg, border, radius, pad_x, pad_y, 1)
 	if not OS.has_feature("web"):
 		style.shadow_color = Color(0.0, 0.0, 0.0, 0.34)
 		style.shadow_size = 10
 		style.shadow_offset = Vector2(0, 4)
 	return style
+
+
+func _pulse_control(ctrl: Control, target_scale: float) -> void:
+	if _reduce_motion:
+		return
+	var tw := create_tween()
+	tw.tween_property(ctrl, "scale", Vector2(target_scale, target_scale), Tokens.PULSE_DURATION * 0.6)\
+		.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
 func _style_button(btn: Button, bg: Color, fg: Color, accent: Color, pad_x: int = 18, pad_y: int = 10) -> void:
@@ -1168,8 +1160,22 @@ func _style_button(btn: Button, bg: Color, fg: Color, accent: Color, pad_x: int 
 	btn.add_theme_stylebox_override("normal", _make_panel_style(bg, accent, 12, pad_x, pad_y))
 	btn.add_theme_stylebox_override("hover", _make_panel_style(bg.lightened(0.09), accent.lightened(0.16), 12, pad_x, pad_y))
 	btn.add_theme_stylebox_override("pressed", _make_panel_style(bg.darkened(0.08), accent, 12, pad_x, pad_y))
-	btn.add_theme_stylebox_override("focus", _make_panel_style(bg.lightened(0.05), Color("f2b21b"), 12, pad_x, pad_y))
+	btn.add_theme_stylebox_override("focus", _make_panel_style(bg.lightened(0.05), Tokens.GOLD, 12, pad_x, pad_y))
 	btn.add_theme_stylebox_override("disabled", _make_panel_style(bg.darkened(0.18), Color(1, 1, 1, 0.08), 12, pad_x, pad_y))
+	if not btn.mouse_entered.is_connected(_on_button_hover):
+		btn.mouse_entered.connect(_on_button_hover.bind(btn))
+		btn.mouse_exited.connect(_on_button_unhover.bind(btn))
+		btn.resized.connect(func() -> void: btn.pivot_offset = btn.size * 0.5)
+
+
+func _on_button_hover(btn: Button) -> void:
+	if not btn.disabled:
+		btn.pivot_offset = btn.size * 0.5
+		_pulse_control(btn, 1.035)
+
+
+func _on_button_unhover(btn: Button) -> void:
+	_pulse_control(btn, 1.0)
 
 
 func _build_hud() -> void:
@@ -1205,7 +1211,7 @@ func _build_hud() -> void:
 	_switch_game_btn = Button.new()
 	_switch_game_btn.text = "⇄ Ludo" if _game_type == "snakes" else "⇄ Snakes"
 	_switch_game_btn.custom_minimum_size = Vector2(96, Tokens.TOUCH_MIN)
-	_style_button(_switch_game_btn, Color(0.14, 0.17, 0.24, 0.92), Tokens.GOLD, Tokens.GOLD, 12, 8)
+	_style_button(_switch_game_btn, Tokens.BUTTON_BG, Tokens.GOLD, Tokens.GOLD, 12, 8)
 	_switch_game_btn.pressed.connect(_on_switch_game_pressed)
 	top_bar.add_child(_switch_game_btn)
 
@@ -1243,7 +1249,7 @@ func _build_hud() -> void:
 
 	_die_badge = PanelContainer.new()
 	_die_badge.visible = false
-	_die_badge.add_theme_stylebox_override("panel", _make_panel_style(Color("f2b21b"), Color("b58c3e"), 10, 12, 6))
+	_die_badge.add_theme_stylebox_override("panel", _make_panel_style(Tokens.GOLD, Color("b58c3e"), 10, 12, 6))
 	top_bar.add_child(_die_badge)
 	_die_badge_label = Label.new()
 	_die_badge_label.add_theme_color_override("font_color", Tokens.INK)
@@ -1340,7 +1346,7 @@ func _build_hud() -> void:
 
 	_status_panel = PanelContainer.new()
 	_status_panel.visible = false
-	_status_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.08, 0.09, 0.14, 0.88), Color(1, 1, 1, 0.14), 12, 16, 8))
+	_status_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.08, 0.09, 0.14, 0.88), Tokens.BUTTON_BORDER, 12, 16, 8))
 	status_center.add_child(_status_panel)
 
 	_status_label = Label.new()
@@ -1381,7 +1387,7 @@ func _build_hud() -> void:
 		var raw_label := str(r["label"])
 		ebtn.text = raw_label.split(" ", false)[-1] if OS.has_feature("web") else raw_label
 		ebtn.custom_minimum_size = Vector2(0, 34)
-		_style_button(ebtn, Color(0.10, 0.12, 0.18, 0.92), Color("f4efe5"), Color(1, 1, 1, 0.18), 14, 6)
+		_style_button(ebtn, Color(0.10, 0.12, 0.18, 0.92), Tokens.TEXT_PRIMARY, Color(1, 1, 1, 0.18), 14, 6)
 		var eid := str(r["id"])
 		ebtn.pressed.connect(func() -> void: _send_reaction(eid))
 		emote_row.add_child(ebtn)
@@ -1519,7 +1525,7 @@ func _build_home_overlay() -> void:
 
 	var title := Label.new()
 	title.text = "Snake & Ladder" if _game_type == "snakes" else "Ludo 3D"
-	title.add_theme_color_override("font_color", Color("f4efe5"))
+	title.add_theme_color_override("font_color", Tokens.TEXT_PRIMARY)
 	title.add_theme_font_size_override("font_size", 32)
 	col.add_child(title)
 	_home_title_label = title
@@ -1542,7 +1548,7 @@ func _build_home_overlay() -> void:
 
 	var subtitle := Label.new()
 	subtitle.text = "Choose your match and table style"
-	subtitle.add_theme_color_override("font_color", Color("b8bfd0"))
+	subtitle.add_theme_color_override("font_color", Tokens.TEXT_SECONDARY)
 	subtitle.add_theme_font_size_override("font_size", 14)
 	col.add_child(subtitle)
 
@@ -1559,6 +1565,8 @@ func _build_home_overlay() -> void:
 	options_row.add_child(_home_rules_btn)
 	_home_motion_btn = MenuWidgets.make_icon_button(null, "Motion", 100)
 	_home_motion_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	MenuWidgets.attach_hover_pulse(_home_rules_btn, _reduce_motion)
+	MenuWidgets.attach_hover_pulse(_home_motion_btn, _reduce_motion)
 	_home_motion_btn.pressed.connect(func() -> void:
 		_reduce_motion = not _reduce_motion
 		_home_progress_card.set_reduce_motion(_reduce_motion)
@@ -1593,7 +1601,7 @@ func _build_home_overlay() -> void:
 	# Player count (2..6)
 	var count_label := Label.new()
 	count_label.text = "Players (2–6 · 5–6 uses Hex board)"
-	count_label.add_theme_color_override("font_color", Color("d2d7e2"))
+	count_label.add_theme_color_override("font_color", Tokens.SUBTLE)
 	count_label.add_theme_font_size_override("font_size", 13)
 	col.add_child(count_label)
 	_home_count_label = count_label
@@ -1618,7 +1626,7 @@ func _build_home_overlay() -> void:
 	# Board themes
 	var board_label := Label.new()
 	board_label.text = "Board design"
-	board_label.add_theme_color_override("font_color", Color("d2d7e2"))
+	board_label.add_theme_color_override("font_color", Tokens.SUBTLE)
 	board_label.add_theme_font_size_override("font_size", 13)
 	col.add_child(board_label)
 	var board_row := VBoxContainer.new()
@@ -1651,7 +1659,7 @@ func _build_home_overlay() -> void:
 	# Pawn styles
 	var pawn_label := Label.new()
 	pawn_label.text = "Pawn style"
-	pawn_label.add_theme_color_override("font_color", Color("d2d7e2"))
+	pawn_label.add_theme_color_override("font_color", Tokens.SUBTLE)
 	pawn_label.add_theme_font_size_override("font_size", 13)
 	col.add_child(pawn_label)
 	var pawn_row := HBoxContainer.new()
@@ -1723,7 +1731,7 @@ func _build_home_overlay() -> void:
 	var play_btn := Button.new()
 	play_btn.text = "Start game"
 	play_btn.custom_minimum_size = Vector2(0, Tokens.TOUCH_MIN + 6)
-	_style_button(play_btn, Color("f2b21b"), Tokens.INK, Color("d49a16"), 20, 12)
+	_style_button(play_btn, Tokens.GOLD, Tokens.INK, Color("d49a16"), 20, 12)
 	play_btn.pressed.connect(_start_match)
 	col.add_child(play_btn)
 
@@ -1733,7 +1741,7 @@ func _build_home_overlay() -> void:
 
 	var online_label := Label.new()
 	online_label.text = "Online with friends"
-	online_label.add_theme_color_override("font_color", Color("d2d7e2"))
+	online_label.add_theme_color_override("font_color", Tokens.SUBTLE)
 	online_label.add_theme_font_size_override("font_size", 13)
 	col.add_child(online_label)
 
@@ -1779,7 +1787,7 @@ func _build_home_overlay() -> void:
 	var join_btn := Button.new()
 	join_btn.text = "Join"
 	join_btn.custom_minimum_size = Vector2(76, 40)
-	_style_button(join_btn, Color(0.14, 0.17, 0.24, 0.95), Tokens.BOARD, Color("f2b21b"), 12, 8)
+	_style_button(join_btn, Color(0.14, 0.17, 0.24, 0.95), Tokens.BOARD, Tokens.GOLD, 12, 8)
 	join_btn.pressed.connect(func() -> void:
 		var code := _online_code_input.text.strip_edges().to_upper()
 		if not OnlineSession.is_valid_room_code(code):
@@ -1793,18 +1801,18 @@ func _build_home_overlay() -> void:
 	_home_error_label = Label.new()
 	_home_error_label.text = ""
 	_home_error_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_home_error_label.add_theme_color_override("font_color", Color("f2b21b"))
+	_home_error_label.add_theme_color_override("font_color", Tokens.GOLD)
 	_home_error_label.add_theme_font_size_override("font_size", 13)
 	col.add_child(_home_error_label)
 
 
 func _refresh_home_buttons() -> void:
-	var active_bg := Color("e8dcc4")
+	var active_bg := Tokens.BUTTON_ACTIVE_BG
 	var active_fg := Tokens.INK
-	var idle_bg := Color(0.14, 0.17, 0.24, 0.92)
+	var idle_bg := Tokens.BUTTON_BG
 	var idle_fg := Tokens.BOARD
-	var idle_b := Color(1, 1, 1, 0.14)
-	var act_b := Color("f2b21b")
+	var idle_b := Tokens.BUTTON_BORDER
+	var act_b := Tokens.GOLD
 
 	_home_mode_btn.text = "Play vs computer bots" if _vs_bots else "Pass & play (same device)"
 	_style_button(_home_mode_btn, idle_bg, idle_fg, act_b, 14, 8)
@@ -1892,7 +1900,7 @@ func _build_lobby_overlay() -> void:
 
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(380, 0)
-	card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.07, 0.08, 0.12, 0.94), Color("f2b21b"), 18, 24, 22))
+	card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.07, 0.08, 0.12, 0.94), Tokens.GOLD, 18, 24, 22))
 	center.add_child(card)
 
 	var col := VBoxContainer.new()
@@ -1902,14 +1910,14 @@ func _build_lobby_overlay() -> void:
 	var title := Label.new()
 	title.text = "Room lobby"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_color_override("font_color", Color("f4efe5"))
+	title.add_theme_color_override("font_color", Tokens.TEXT_PRIMARY)
 	title.add_theme_font_size_override("font_size", 24)
 	col.add_child(title)
 
 	_lobby_code_label = Label.new()
 	_lobby_code_label.text = "------"
 	_lobby_code_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_lobby_code_label.add_theme_color_override("font_color", Color("f2b21b"))
+	_lobby_code_label.add_theme_color_override("font_color", Tokens.GOLD)
 	_lobby_code_label.add_theme_font_size_override("font_size", 36)
 	col.add_child(_lobby_code_label)
 
@@ -1921,7 +1929,7 @@ func _build_lobby_overlay() -> void:
 	_lobby_game_label.text = "Game: Ludo"
 	_lobby_game_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_lobby_game_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_lobby_game_label.add_theme_color_override("font_color", Color("e8dcc4"))
+	_lobby_game_label.add_theme_color_override("font_color", Tokens.BUTTON_ACTIVE_BG)
 	_lobby_game_label.add_theme_font_size_override("font_size", 15)
 	lobby_game_row.add_child(_lobby_game_label)
 
@@ -1967,7 +1975,7 @@ func _build_lobby_overlay() -> void:
 
 	_lobby_status_label = Label.new()
 	_lobby_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_lobby_status_label.add_theme_color_override("font_color", Color("b8bfd0"))
+	_lobby_status_label.add_theme_color_override("font_color", Tokens.TEXT_SECONDARY)
 	_lobby_status_label.add_theme_font_size_override("font_size", 13)
 	_lobby_status_label.text = "Share the code with friends to join"
 	col.add_child(_lobby_status_label)
@@ -1981,7 +1989,7 @@ func _build_lobby_overlay() -> void:
 	_lobby_start_btn.disabled = true
 	_lobby_start_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_lobby_start_btn.custom_minimum_size = Vector2(0, Tokens.TOUCH_MIN)
-	_style_button(_lobby_start_btn, Color("f2b21b"), Tokens.INK, Color("d49a16"), 14, 8)
+	_style_button(_lobby_start_btn, Tokens.GOLD, Tokens.INK, Color("d49a16"), 14, 8)
 	_lobby_start_btn.pressed.connect(func() -> void: _online_session.start())
 	actions.add_child(_lobby_start_btn)
 
@@ -2172,7 +2180,7 @@ func _build_result_overlay() -> void:
 
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(360, 0)
-	card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.07, 0.08, 0.12, 0.94), Color("f2b21b"), 18, 26, 22))
+	card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.07, 0.08, 0.12, 0.94), Tokens.GOLD, 18, 26, 22))
 	center.add_child(card)
 
 	var col := VBoxContainer.new()
@@ -2182,7 +2190,7 @@ func _build_result_overlay() -> void:
 	var title := Label.new()
 	title.text = "Match results"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_color_override("font_color", Color("f4efe5"))
+	title.add_theme_color_override("font_color", Tokens.TEXT_PRIMARY)
 	title.add_theme_font_size_override("font_size", 28)
 	col.add_child(title)
 
@@ -2216,7 +2224,7 @@ func _build_result_overlay() -> void:
 	rematch.text = "Rematch"
 	rematch.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rematch.custom_minimum_size = Vector2(0, Tokens.TOUCH_MIN)
-	_style_button(rematch, Color("f2b21b"), Tokens.INK, Color("d49a16"), 16, 10)
+	_style_button(rematch, Tokens.GOLD, Tokens.INK, Color("d49a16"), 16, 10)
 	rematch.pressed.connect(func() -> void:
 		if _is_online:
 			_online_session.request_rematch()
