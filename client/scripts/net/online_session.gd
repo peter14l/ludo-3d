@@ -14,8 +14,9 @@ signal lobby_updated(seats: Array, host_id: String, my_user_id: String, phase: S
 signal emoted(emote_id: String, seat: int)
 signal voice_received(seat: int, pcm_b64: String)
 signal rtc_signal_received(from_seat: int, kind: String, data: String)
+signal game_changed(game_type: String)
 
-const PROTOCOL_VERSION := 1
+const PROTOCOL_VERSION := 2
 const DEVICE_ID_PATH := "user://device_id.txt"
 
 const OP_SNAPSHOT := 1
@@ -29,6 +30,7 @@ const OP_ERROR := 8
 const OP_REMATCH := 9
 const OP_VOICE := 10
 const OP_RTC_SIGNAL := 11
+const OP_SWITCH_GAME := 12
 
 var _my_name: String = "You"
 var server_url: String = "http://127.0.0.1:7350"
@@ -51,6 +53,8 @@ var _my_seat: int = -1
 var _ws_joined: bool = false
 var _pending_action: String = "" # "create" | "join"
 var _pending_blocks: bool = false
+var _pending_game: String = "ludo"
+var _game_type: String = "ludo"
 var _pending_code: String = ""
 var _req_stage: String = "" # "auth" | "create" | "resolve"
 var _ended_emitted: bool = false
@@ -81,6 +85,10 @@ func get_legal_moves() -> Array[int]:
 
 func get_my_seat() -> int:
 	return _my_seat
+
+
+func get_game_type() -> String:
+	return _game_type
 
 
 func get_room_code() -> String:
@@ -123,10 +131,12 @@ func _decode_uid_from_jwt(jwt: String) -> String:
 	return ""
 
 
-func connect_and_create(url: String, blocks: bool = false, player_name: String = "") -> void:
+func connect_and_create(url: String, blocks: bool = false, player_name: String = "", game_type: String = "ludo") -> void:
 	server_url = url.strip_edges().trim_suffix("/")
 	_pending_action = "create"
 	_pending_blocks = blocks
+	_pending_game = "snakes" if game_type == "snakes" else "ludo"
+	_game_type = _pending_game
 	if not player_name.strip_edges().is_empty():
 		_my_name = player_name.strip_edges().left(18)
 	_start_auth()
@@ -157,7 +167,7 @@ func _start_auth() -> void:
 
 func _proceed_after_auth() -> void:
 	if _pending_action == "create":
-		_call_rpc("create_room", {"protocol": PROTOCOL_VERSION, "blocks": _pending_blocks}, "create")
+		_call_rpc("create_room", {"protocol": PROTOCOL_VERSION, "blocks": _pending_blocks, "game": _pending_game}, "create")
 	else:
 		_call_rpc("resolve_room", {"protocol": PROTOCOL_VERSION, "code": _pending_code}, "resolve")
 
@@ -309,6 +319,9 @@ func _handle_ws_packet(text: String) -> void:
 		OP_SNAPSHOT:
 			_seq = int(decoded.get("seq", _seq))
 			_phase = str(decoded.get("phase", "lobby"))
+			var snap_game := "snakes" if str(decoded.get("game", "ludo")) == "snakes" else "ludo"
+			var game_switched := snap_game != _game_type
+			_game_type = snap_game
 			_host_id = str(decoded.get("host", ""))
 			_seats = decoded.get("seats", []) as Array
 			_my_seat = -1
@@ -319,6 +332,8 @@ func _handle_ws_packet(text: String) -> void:
 				_state = decoded["state"]
 			else:
 				_state = {}
+			if game_switched:
+				game_changed.emit(_game_type)
 			lobby_updated.emit(_seats, _host_id, _my_user_id, _phase)
 			if not _state.is_empty():
 				state_changed.emit(_state)
@@ -339,7 +354,7 @@ func _handle_ws_packet(text: String) -> void:
 				legal.append(int(lv))
 			_last_roll = value
 			_last_legal = legal.duplicate()
-			_phase = "await_move" if not legal.is_empty() else "await_roll"
+			_phase = "await_move" if (_game_type != "snakes" and not legal.is_empty()) else "await_roll"
 			rolled.emit(seat, value, legal)
 		OP_MOVED:
 			_seq = int(decoded.get("seq", _seq))
@@ -385,6 +400,11 @@ func move(token: int) -> void:
 
 func request_rematch() -> void:
 	_send_match_op(OP_REMATCH, {})
+
+
+func switch_game(game_type: String) -> void:
+	var target := "snakes" if game_type == "snakes" else "ludo"
+	_send_match_op(OP_SWITCH_GAME, {"game": target})
 
 
 func send_emote(emote_id: String) -> void:

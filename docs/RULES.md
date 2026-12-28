@@ -38,3 +38,33 @@ Pick the first that applies: capture, reach home, leave the yard, move onto a sa
 
 ## Vector format (`shared/rules-vectors.json`)
 Each case has a `state`, a `roll`, the expected `legal` token indices and, when `move` is present, the expected `after` values. Only the keys listed in `after` are compared.
+
+---
+
+# Snake & Ladder rules specification
+
+Pure rules matching Ludo's architectural invariants (`shared/snakes-vectors.json`).
+
+## Model
+- Seats: 0 Red, 1 Green, 2 Yellow, 3 Blue, 4 Purple, 5 Teal (2 to 6 players, same seat mapping as Ludo: `[0, 2]`, `[0, 1, 2]`, `[0, 1, 2, 3]`, `[0, 1, 2, 3, 4]`, `[0, 1, 2, 3, 4, 5]`).
+- Each seat has **1 token** represented as an integer position:
+  - `0`: off-board (waiting to enter)
+  - `1` to `100`: board square on the 10×10 zig-zag grid
+- Fixed classic board jumps:
+  - **Ladders** (bottom → top): `4→14`, `9→31`, `20→38`, `28→84`, `40→59`, `51→67`, `63→81`, `71→91`
+  - **Snakes** (head → tail): `17→7`, `54→34`, `62→19`, `64→60`, `87→24`, `93→73`, `95→75`, `99→78`
+- State: `players`, `turn`, `tokens` (map of seat string → `[pos]`), `finished`.
+
+## A turn, given a roll `r`
+1. If the game is over, nothing changes.
+2. If the current seat's token is at `0` (off-board):
+   - Only a `6` enters the board at square `1`. Path is `[1]`.
+   - Rolling `1`–`5` keeps the token at `0` and passes the turn.
+3. If the token is on `1`–`99`:
+   - If `pos + r > 100`, the token stays at `pos` (exact 100 required). Path is `[]`.
+   - Otherwise, walk step-by-step from `pos + 1` to `pos + r`. If the landed square is a ladder bottom or snake head, jump to its destination and append the destination to `path`.
+4. **Extra turn**: Rolling a `6` always keeps the turn (including when entering square `1` or overshooting `100`), unless the game just ended. There is **no** 3-sixes penalty in Snake & Ladder.
+5. **End**: As soon as a seat lands on `100`, the game ends immediately. `finished` is `[winner, ...remaining seats ordered by position descending, ties broken by seat order in players]`.
+
+## Bots
+Each player has only 1 token, so when a move is legal the bot plays token `0`.

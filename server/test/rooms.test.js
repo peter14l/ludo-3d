@@ -18,7 +18,7 @@ test("create_room and resolve_room round-trip case-insensitively", () => {
   const bundle = loadBundle();
   const ctx = { userId: "u1" };
   const created = JSON.parse(
-    bundle.rpcCreateRoom(ctx, null, null, JSON.stringify({ protocol: 1, blocks: false })),
+    bundle.rpcCreateRoom(ctx, null, null, JSON.stringify({ protocol: 2, blocks: false })),
   );
   assert.match(created.code, /^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{6}$/);
   assert.ok(typeof created.matchId === "string" && created.matchId.length > 0);
@@ -28,7 +28,7 @@ test("create_room and resolve_room round-trip case-insensitively", () => {
       { userId: "u2" },
       null,
       null,
-      JSON.stringify({ protocol: 1, code: created.code.toLowerCase() }),
+      JSON.stringify({ protocol: 2, code: created.code.toLowerCase() }),
     ),
   );
   assert.strictEqual(resolved.matchId, created.matchId);
@@ -52,7 +52,7 @@ test("resolve_room rate-limits after 10 failed lookups per user per minute", () 
   const ctx = { userId: "spammer" };
   for (let i = 0; i < 10; i++) {
     const res = JSON.parse(
-      bundle.rpcResolveRoom(ctx, null, null, JSON.stringify({ protocol: 1, code: "ZZZZZZ" })),
+      bundle.rpcResolveRoom(ctx, null, null, JSON.stringify({ protocol: 2, code: "ZZZZZZ" })),
     );
     assert.strictEqual(res.error, "room_not_found");
   }

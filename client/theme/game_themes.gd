@@ -77,6 +77,7 @@ static func load_prefs() -> Dictionary:
 		"vs_bots": true,
 		"blocks": false,
 		"auto_move": true,
+		"game_type": "ludo",
 	}
 	if cfg.load(SETTINGS_PATH) == OK:
 		prefs["player_name"] = str(cfg.get_value("profile", "player_name", "You")).strip_edges().left(18)
@@ -88,6 +89,8 @@ static func load_prefs() -> Dictionary:
 		prefs["vs_bots"] = bool(cfg.get_value("game", "vs_bots", true))
 		prefs["blocks"] = bool(cfg.get_value("game", "blocks", false))
 		prefs["auto_move"] = bool(cfg.get_value("game", "auto_move", true))
+		var gt := str(cfg.get_value("game", "game_type", "ludo"))
+		prefs["game_type"] = "snakes" if gt == "snakes" else "ludo"
 	return prefs
 
 
@@ -104,4 +107,6 @@ static func save_prefs(prefs: Dictionary) -> void:
 	cfg.set_value("game", "vs_bots", bool(prefs.get("vs_bots", true)))
 	cfg.set_value("game", "blocks", bool(prefs.get("blocks", false)))
 	cfg.set_value("game", "auto_move", bool(prefs.get("auto_move", true)))
+	var gt := "snakes" if str(prefs.get("game_type", "ludo")) == "snakes" else "ludo"
+	cfg.set_value("game", "game_type", gt)
 	cfg.save(SETTINGS_PATH)
