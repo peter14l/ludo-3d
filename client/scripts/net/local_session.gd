@@ -14,14 +14,20 @@ var _last_roll: int = 0
 var _last_legal: Array[int] = []
 var _players: Array[int] = [0, 1, 2, 3]
 var _blocks: bool = false
+var _game_type: String = "ludo"
 var _rng := RandomNumberGenerator.new()
 var _scripted_rolls: Array[int] = []
 
 
-func _init(players: Array[int] = [0, 1, 2, 3], blocks: bool = false) -> void:
+func _init(players: Array[int] = [0, 1, 2, 3], blocks: bool = false, game_type: String = "ludo") -> void:
 	_players = players.duplicate()
 	_blocks = blocks
+	_game_type = "snakes" if game_type == "snakes" else "ludo"
 	_rng.randomize()
+
+
+func get_game_type() -> String:
+	return _game_type
 
 
 func set_scripted_rolls(rolls: Array[int]) -> void:
@@ -45,7 +51,10 @@ func get_legal_moves() -> Array[int]:
 
 
 func start() -> void:
-	_state = LudoRules.create_state(_players, _blocks)
+	if _game_type == "snakes":
+		_state = SnakesRules.create_state(_players)
+	else:
+		_state = LudoRules.create_state(_players, _blocks)
 	_phase = "await_roll"
 	_last_roll = 0
 	_last_legal = []
@@ -58,6 +67,30 @@ func roll() -> void:
 		return
 	var seat := int(_state["turn"])
 	var value := int(_scripted_rolls.pop_front()) if not _scripted_rolls.is_empty() else _rng.randi_range(1, 6)
+
+	if _game_type == "snakes":
+		var legal_s := SnakesRules.legal_moves(_state, value)
+		_last_roll = value
+		_last_legal = []
+		rolled.emit(seat, value, legal_s)
+		var res_s := SnakesRules.apply_turn(_state, value)
+		_state = res_s["state"]
+		var path_s: Array[int] = res_s["path"]
+		if not path_s.is_empty():
+			var empty_cap: Array[Dictionary] = []
+			moved.emit(seat, 0, path_s, empty_cap)
+		if SnakesRules.is_game_over(_state):
+			_phase = "ended"
+			state_changed.emit(_state)
+			var order_s: Array[int] = []
+			for s_val: Variant in _state["finished"]:
+				order_s.append(int(s_val))
+			ended.emit(order_s)
+		else:
+			_phase = "await_roll"
+			state_changed.emit(_state)
+		return
+
 	var legal := LudoRules.legal_moves(_state, value)
 	_last_roll = value
 	_last_legal = legal.duplicate()

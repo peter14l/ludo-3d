@@ -10,6 +10,7 @@
   "files": [
     "node_modules/nakama-runtime/index.d.ts",
     "src/rules.ts",
+    "src/snakes_rules.ts",
     "src/bot.ts",
     "src/rooms.ts",
     "src/match.ts",

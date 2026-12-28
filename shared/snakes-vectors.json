@@ -1,0 +1,188 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "name": "off-board stays closed without a six",
+      "state": {
+        "players": [0, 2],
+        "turn": 0,
+        "tokens": { "0": [0], "2": [0] },
+        "finished": []
+      },
+      "roll": 4,
+      "path": [],
+      "jump": "",
+      "after": {
+        "turn": 2,
+        "tokens": { "0": [0], "2": [0] },
+        "finished": []
+      }
+    },
+    {
+      "name": "six enters square one and keeps turn",
+      "state": {
+        "players": [0, 2],
+        "turn": 0,
+        "tokens": { "0": [0], "2": [0] },
+        "finished": []
+      },
+      "roll": 6,
+      "path": [1],
+      "jump": "",
+      "after": {
+        "turn": 0,
+        "tokens": { "0": [1], "2": [0] },
+        "finished": []
+      }
+    },
+    {
+      "name": "normal move advances and passes turn",
+      "state": {
+        "players": [0, 2],
+        "turn": 0,
+        "tokens": { "0": [1], "2": [0] },
+        "finished": []
+      },
+      "roll": 2,
+      "path": [2, 3],
+      "jump": "",
+      "after": {
+        "turn": 2,
+        "tokens": { "0": [3], "2": [0] },
+        "finished": []
+      }
+    },
+    {
+      "name": "ladder climbs from 4 to 14",
+      "state": {
+        "players": [0, 2],
+        "turn": 0,
+        "tokens": { "0": [1], "2": [0] },
+        "finished": []
+      },
+      "roll": 3,
+      "path": [2, 3, 4, 14],
+      "jump": "ladder",
+      "after": {
+        "turn": 2,
+        "tokens": { "0": [14], "2": [0] },
+        "finished": []
+      }
+    },
+    {
+      "name": "ladder on six climbs and keeps turn",
+      "state": {
+        "players": [0, 2],
+        "turn": 0,
+        "tokens": { "0": [22], "2": [0] },
+        "finished": []
+      },
+      "roll": 6,
+      "path": [23, 24, 25, 26, 27, 28, 84],
+      "jump": "ladder",
+      "after": {
+        "turn": 0,
+        "tokens": { "0": [84], "2": [0] },
+        "finished": []
+      }
+    },
+    {
+      "name": "snake slides from 17 to 7",
+      "state": {
+        "players": [0, 2],
+        "turn": 0,
+        "tokens": { "0": [14], "2": [0] },
+        "finished": []
+      },
+      "roll": 3,
+      "path": [15, 16, 17, 7],
+      "jump": "snake",
+      "after": {
+        "turn": 2,
+        "tokens": { "0": [7], "2": [0] },
+        "finished": []
+      }
+    },
+    {
+      "name": "overshoot past 100 stays in place and passes turn",
+      "state": {
+        "players": [0, 2],
+        "turn": 0,
+        "tokens": { "0": [98], "2": [50] },
+        "finished": []
+      },
+      "roll": 5,
+      "path": [],
+      "jump": "",
+      "after": {
+        "turn": 2,
+        "tokens": { "0": [98], "2": [50] },
+        "finished": []
+      }
+    },
+    {
+      "name": "overshoot on six stays in place and keeps turn",
+      "state": {
+        "players": [0, 2],
+        "turn": 0,
+        "tokens": { "0": [96], "2": [50] },
+        "finished": []
+      },
+      "roll": 6,
+      "path": [],
+      "jump": "",
+      "after": {
+        "turn": 0,
+        "tokens": { "0": [96], "2": [50] },
+        "finished": []
+      }
+    },
+    {
+      "name": "exact 100 wins immediately and ranks others descending",
+      "state": {
+        "players": [0, 1, 2, 3, 4, 5],
+        "turn": 2,
+        "tokens": {
+          "0": [45],
+          "1": [88],
+          "2": [96],
+          "3": [88],
+          "4": [12],
+          "5": [60]
+        },
+        "finished": []
+      },
+      "roll": 4,
+      "path": [97, 98, 99, 100],
+      "jump": "",
+      "after": {
+        "tokens": {
+          "0": [45],
+          "1": [88],
+          "2": [100],
+          "3": [88],
+          "4": [12],
+          "5": [60]
+        },
+        "finished": [2, 1, 3, 5, 0, 4]
+      }
+    },
+    {
+      "name": "landing on 99 slides down snake to 78",
+      "state": {
+        "players": [0, 2],
+        "turn": 0,
+        "tokens": { "0": [94], "2": [10] },
+        "finished": []
+      },
+      "roll": 5,
+      "path": [95, 96, 97, 98, 99, 78],
+      "jump": "snake",
+      "after": {
+        "turn": 2,
+        "tokens": { "0": [78], "2": [10] },
+        "finished": []
+      }
+    }
+  ]
+}

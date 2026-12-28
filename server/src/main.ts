@@ -1,4 +1,4 @@
-const PROTOCOL_VERSION = 1;
+const PROTOCOL_VERSION = 2;
 
 function rpcHealth(
   _ctx: nkruntime.Context,

@@ -20,6 +20,7 @@ const OP_REMATCH = 9;
 const OP_VOICE = 10;
 const OP_RTC_SIGNAL = 11;
 const OP_VIDEO = 12;
+const OP_SWITCH_GAME = 13;
 const MAX_VOICE_PAYLOAD_BYTES = 16384;
 const MAX_SIGNAL_PAYLOAD_BYTES = 32768;
 const MAX_VIDEO_PAYLOAD_BYTES = 24576;
@@ -35,11 +36,12 @@ interface SeatSlot {
 interface LudoMatchState {
   code: string;
   blocks: boolean;
+  game: string; // "ludo" | "snakes"
   phase: string; // "lobby" | "await_roll" | "await_move" | "ended"
   seq: number;
   hostUserId: string;
   seats: SeatSlot[];
-  rules: RulesState | null;
+  rules: RulesState | SnakesState | null;
   lastRoll: number;
   lastLegal: number[];
   deadline: number;
@@ -75,6 +77,7 @@ function buildSnapshotPayload(state: LudoMatchState): string {
   return JSON.stringify({
     seq: state.seq,
     phase: state.phase,
+    game: state.game,
     code: state.code,
     host: state.hostUserId,
     seats: state.seats,
@@ -108,7 +111,10 @@ function startNewMatchState(state: LudoMatchState, nowMs: number): void {
   for (let i = 0; i < state.seats.length; i++) {
     state.seats[i].seat = seatNums[i];
   }
-  state.rules = createRulesState(seatNums, state.blocks);
+  state.rules =
+    state.game === "snakes"
+      ? createSnakesState(seatNums)
+      : createRulesState(seatNums, state.blocks);
   state.phase = "await_roll";
   state.lastRoll = 0;
   state.lastLegal = [];
@@ -126,7 +132,52 @@ function executeRoll(
     return;
   }
   const seat = state.rules.turn;
-  const legal = legalMoves(state.rules, value);
+
+  if (state.game === "snakes") {
+    const snakesRules = state.rules as SnakesState;
+    const legalSnakes = snakesLegalMoves(snakesRules, value);
+    state.lastRoll = value;
+    state.lastLegal = [];
+    state.seq += 1;
+    dispatcher.broadcastMessage(
+      OP_ROLLED,
+      JSON.stringify({ seq: state.seq, seat: seat, value: value, legal: legalSnakes }),
+      null,
+      null,
+      true,
+    );
+    const sRes = applySnakesTurn(snakesRules, value);
+    state.rules = sRes.state;
+    if (sRes.path.length > 0) {
+      state.seq += 1;
+      dispatcher.broadcastMessage(
+        OP_MOVED,
+        JSON.stringify({
+          seq: state.seq,
+          seat: seat,
+          token: 0,
+          path: sRes.path,
+          captured: [],
+        }),
+        null,
+        null,
+        true,
+      );
+    }
+    if (isSnakesGameOver(sRes.state)) {
+      state.phase = "ended";
+      state.deadline = 0;
+    } else {
+      state.phase = "await_roll";
+      state.deadline = nowMs + TURN_TIMEOUT_MS;
+    }
+    state.seq += 1;
+    broadcastSnapshot(dispatcher, state, null);
+    return;
+  }
+
+  const ludoRules = state.rules as RulesState;
+  const legal = legalMoves(ludoRules, value);
   state.lastRoll = value;
   state.lastLegal = legal.slice();
   state.seq += 1;
@@ -140,10 +191,10 @@ function executeRoll(
   );
 
   if (legal.length === 0) {
-    const res = applyTurn(state.rules, value, -1);
+    const res = applyTurn(ludoRules, value, -1);
     state.rules = res.state;
     state.lastLegal = [];
-    if (isGameOver(state.rules)) {
+    if (isGameOver(res.state)) {
       state.phase = "ended";
       state.deadline = 0;
     } else {
@@ -164,14 +215,15 @@ function executeMove(
   tokenIdx: number,
   nowMs: number,
 ): boolean {
-  if (!state.rules || state.phase !== "await_move") {
+  if (!state.rules || state.phase !== "await_move" || state.game === "snakes") {
     return false;
   }
   if (state.lastLegal.indexOf(tokenIdx) === -1) {
     return false;
   }
-  const seat = state.rules.turn;
-  const res = applyTurn(state.rules, state.lastRoll, tokenIdx);
+  const ludoRules = state.rules as RulesState;
+  const seat = ludoRules.turn;
+  const res = applyTurn(ludoRules, state.lastRoll, tokenIdx);
   state.rules = res.state;
   state.lastLegal = [];
   state.seq += 1;
@@ -190,7 +242,7 @@ function executeMove(
     true,
   );
 
-  if (isGameOver(state.rules)) {
+  if (isGameOver(res.state)) {
     state.phase = "ended";
     state.deadline = 0;
   } else {
@@ -222,9 +274,11 @@ function matchInit(
 ): { state: LudoMatchState; tickRate: number; label: string } {
   const code = typeof params["code"] === "string" ? String(params["code"]) : "";
   const blocks = params["blocks"] === true;
+  const game = normalizeGameType(params["game"]);
   const state: LudoMatchState = {
     code: code,
     blocks: blocks,
+    game: game,
     phase: "lobby",
     seq: 1,
     hostUserId: "",
@@ -238,7 +292,7 @@ function matchInit(
   return {
     state: state,
     tickRate: TICK_RATE,
-    label: JSON.stringify({ code: code, phase: "lobby" }),
+    label: JSON.stringify({ code: code, phase: "lobby", game: game }),
   };
 }
 
@@ -393,7 +447,7 @@ function matchLoop(
         continue;
       }
       startNewMatchState(state, nowMs);
-      dispatcher.matchLabelUpdate(JSON.stringify({ code: state.code, phase: state.phase }));
+      dispatcher.matchLabelUpdate(JSON.stringify({ code: state.code, phase: state.phase, game: state.game }));
       broadcastSnapshot(dispatcher, state, null);
     } else if (msg.opCode === OP_ROLL) {
       if (typeof payload["seq"] !== "number") {
@@ -513,6 +567,26 @@ function matchLoop(
         sender,
         false,
       );
+    } else if (msg.opCode === OP_SWITCH_GAME) {
+      if (sender.userId !== state.hostUserId) {
+        sendError(dispatcher, sender, "not_your_turn");
+        broadcastSnapshot(dispatcher, state, [sender]);
+        continue;
+      }
+      const nextGame = payload["game"];
+      if (nextGame !== "ludo" && nextGame !== "snakes") {
+        sendError(dispatcher, sender, "bad_request");
+        broadcastSnapshot(dispatcher, state, [sender]);
+        continue;
+      }
+      state.game = nextGame;
+      if (state.phase === "lobby") {
+        state.seq += 1;
+      } else {
+        startNewMatchState(state, nowMs);
+      }
+      dispatcher.matchLabelUpdate(JSON.stringify({ code: state.code, phase: state.phase, game: state.game }));
+      broadcastSnapshot(dispatcher, state, null);
     } else if (msg.opCode === OP_REMATCH) {
       if (state.phase !== "ended" || state.seats.length < 2) {
         sendError(dispatcher, sender, "bad_request");
@@ -520,7 +594,7 @@ function matchLoop(
         continue;
       }
       startNewMatchState(state, nowMs);
-      dispatcher.matchLabelUpdate(JSON.stringify({ code: state.code, phase: state.phase }));
+      dispatcher.matchLabelUpdate(JSON.stringify({ code: state.code, phase: state.phase, game: state.game }));
       broadcastSnapshot(dispatcher, state, null);
     } else {
       sendError(dispatcher, sender, "bad_request");
@@ -536,8 +610,8 @@ function matchLoop(
   ) {
     if (state.phase === "await_roll") {
       executeRoll(state, dispatcher, rollDieServer(), nowMs);
-    } else if (state.phase === "await_move") {
-      const choice = chooseBotMove(state.rules, state.lastRoll, state.lastLegal);
+    } else if (state.phase === "await_move" && state.game !== "snakes") {
+      const choice = chooseBotMove(state.rules as RulesState, state.lastRoll, state.lastLegal);
       if (choice >= 0) {
         executeMove(state, dispatcher, choice, nowMs);
       }

@@ -187,3 +187,49 @@ test("chooseBotMove matches priority order", () => {
   };
   assert.strictEqual(b.chooseBotMove(state, 2, [0, 1, 3]), 1);
 });
+
+test("match switches cleanly between ludo and snakes for up to 6 players", () => {
+  const b = loadBundle();
+  const nk = makeFakeNakama();
+  const disp = makeFakeDispatcher();
+  let state = b.matchInit(null, null, nk, { code: "SNK234", blocks: false, game: "ludo" }).state;
+
+  const p1 = { userId: "u1", username: "Alice" };
+  const p2 = { userId: "u2", username: "Bob" };
+  state = b.matchJoin(null, null, nk, disp, 1, state, [p1, p2]).state;
+  assert.strictEqual(state.game, "ludo");
+
+  // Non-host cannot switch game.
+  disp.sent.length = 0;
+  state = b.matchLoop(null, null, nk, disp, 2, state, [msg(p2, 13, { game: "snakes" })]).state;
+  assert.strictEqual(state.game, "ludo");
+  assert.strictEqual(disp.sent[0].opCode, 8);
+  assert.strictEqual(disp.sent[0].payload.code, "not_your_turn");
+
+  // Host switches to snakes in lobby.
+  disp.sent.length = 0;
+  state = b.matchLoop(null, null, nk, disp, 3, state, [msg(p1, 13, { game: "snakes" })]).state;
+  assert.strictEqual(state.game, "snakes");
+  assert.strictEqual(disp.sent[0].opCode, 1);
+  assert.strictEqual(disp.sent[0].payload.game, "snakes");
+
+  // Start snakes match -> 1 token per seat starting at 0.
+  state = b.matchLoop(null, null, nk, disp, 4, state, [msg(p1, 2, {})]).state;
+  assert.strictEqual(state.phase, "await_roll");
+  assert.deepStrictEqual(Array.from(state.rules.tokens["0"]), [0]);
+  assert.deepStrictEqual(Array.from(state.rules.tokens["2"]), [0]);
+
+  // Roll in snakes auto-resolves without entering await_move.
+  disp.sent.length = 0;
+  state = b.matchLoop(null, null, nk, disp, 5, state, [msg(p1, 3, { seq: state.seq })]).state;
+  assert.strictEqual(state.phase, "await_roll");
+  assert.ok(disp.sent.some((m) => m.opCode === 4));
+  assert.ok(disp.sent.some((m) => m.opCode === 1));
+
+  // Host switches back to ludo mid-match -> resets immediately to fresh ludo match.
+  disp.sent.length = 0;
+  state = b.matchLoop(null, null, nk, disp, 6, state, [msg(p1, 13, { game: "ludo" })]).state;
+  assert.strictEqual(state.game, "ludo");
+  assert.strictEqual(state.phase, "await_roll");
+  assert.deepStrictEqual(Array.from(state.rules.tokens["0"]), [-1, -1, -1, -1]);
+});

@@ -13,6 +13,7 @@ interface RoomRecord {
   matchId: string;
   code: string;
   blocks: boolean;
+  game: string;
   createdAtMs: number;
 }
 
@@ -143,11 +144,16 @@ function deleteRoomCode(nk: nkruntime.Nakama | null, code: string): void {
   delete roomsByCode[code];
 }
 
+function normalizeGameType(raw: unknown): string {
+  return raw === "snakes" ? "snakes" : "ludo";
+}
+
 function createRoomRecord(
   nk: nkruntime.Nakama | null,
   blocks: boolean,
   matchId: string,
   nowMs: number,
+  game?: string,
 ): RoomRecord {
   let code = generateRoomCode();
   for (let tries = 0; tries < 20 && readRoomCode(nk, code); tries++) {
@@ -157,6 +163,7 @@ function createRoomRecord(
     matchId: matchId,
     code: code,
     blocks: blocks,
+    game: normalizeGameType(game),
     createdAtMs: nowMs,
   };
   writeRoomCode(nk, rec);
@@ -169,7 +176,7 @@ function rpcCreateRoom(
   nk: nkruntime.Nakama,
   payload: string,
 ): string {
-  let req: { protocol?: number; blocks?: boolean };
+  let req: { protocol?: number; blocks?: boolean; game?: string };
   try {
     req = payload ? JSON.parse(payload) : {};
   } catch (_e) {
@@ -179,6 +186,7 @@ function rpcCreateRoom(
     return JSON.stringify({ error: "update_required" });
   }
   const blocks = req.blocks === true;
+  const game = normalizeGameType(req.game);
   let code = generateRoomCode();
   for (let tries = 0; tries < 20 && readRoomCode(nk, code); tries++) {
     code = generateRoomCode();
@@ -186,12 +194,13 @@ function rpcCreateRoom(
   const userTag = ctx && ctx.userId ? ctx.userId : "anon";
   const matchId =
     nk && nk.matchCreate
-      ? nk.matchCreate(MATCH_MODULE_NAME, { code: code, blocks: blocks })
+      ? nk.matchCreate(MATCH_MODULE_NAME, { code: code, blocks: blocks, game: game })
       : "room_" + userTag + "_" + String(Date.now());
   const rec: RoomRecord = {
     matchId: matchId,
     code: code,
     blocks: blocks,
+    game: game,
     createdAtMs: Date.now(),
   };
   writeRoomCode(nk, rec);

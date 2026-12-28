@@ -38,6 +38,7 @@ var _player_count: int = 4
 var _vs_bots: bool = true
 var _blocks: bool = false
 var _auto_move: bool = true
+var _game_type: String = "ludo"
 
 var _session: LocalSession
 var _online_session: OnlineSession
@@ -53,6 +54,7 @@ var _active_players: Array[int] = [0, 1, 2, 3]
 var _is_hex_board: bool = false
 var _classic_board_root: Node3D
 var _hex_board_root: Node3D
+var _snakes_board_root: Node3D
 var _stats_captures: Dictionary = {}
 var _stats_sixes: Dictionary = {}
 
@@ -103,9 +105,16 @@ var _mute_button: Button
 var _mode_button: Button
 var _camera_button: Button
 var _home_button: Button
+var _switch_game_btn: Button
+var _switch_confirm: ConfirmationDialog
 var _status_panel: PanelContainer
 var _status_label: Label
 
+var _home_title_label: Label
+var _home_game_ludo_btn: Button
+var _home_game_snakes_btn: Button
+var _home_count_label: Label
+var _home_toggles_row: HBoxContainer
 var _home_mode_btn: Button
 var _home_count_btns: Array[Button] = []
 var _home_blocks_btn: Button
@@ -124,6 +133,8 @@ var _mic_button: Button
 var _cam_button: Button
 var _lobby_overlay: Control
 var _lobby_code_label: Label
+var _lobby_game_label: Label
+var _lobby_switch_btn: Button
 var _lobby_players_list: VBoxContainer
 var _lobby_start_btn: Button
 var _lobby_status_label: Label
@@ -145,6 +156,7 @@ func _ready() -> void:
 	_vs_bots = bool(_prefs["vs_bots"])
 	_blocks = bool(_prefs["blocks"])
 	_auto_move = bool(_prefs["auto_move"])
+	_game_type = str(_prefs.get("game_type", "ludo"))
 
 	_audio = TabletopAudio.new()
 	add_child(_audio)
@@ -190,6 +202,7 @@ func _ready() -> void:
 	_build_dust_motes()
 	_build_table_and_board()
 	_build_hex_board()
+	_snakes_board_root = SnakesBoardBuilder.build_board(self, _tile_cream_mat, _walnut_mat, _maple_mat, _brass_mat, _walnut_mat)
 	_build_props()
 	_build_die()
 	_build_turn_yard_ring()
@@ -273,30 +286,57 @@ func _players_for_count(count: int) -> Array[int]:
 
 
 func _token_pos(seat: int, token_index: int, progress: int) -> Vector3:
+	if _game_type == "snakes":
+		return SnakesBoardLayout.token_world_position(seat, progress)
 	if _is_hex_board:
 		return HexBoardLayout.token_world_position(seat, token_index, progress)
 	return BoardLayout.token_world_position(seat, token_index, progress)
 
 
 func _yard_pos(seat: int, token_index: int) -> Vector3:
+	if _game_type == "snakes":
+		return SnakesBoardLayout.off_board_position(seat)
 	if _is_hex_board:
 		return HexBoardLayout.yard_position(seat, token_index)
 	return BoardLayout.yard_position(seat, token_index)
 
 
-func _set_hex_mode(use_hex: bool) -> void:
-	_is_hex_board = use_hex
+func _apply_board_visibility() -> void:
+	var is_snakes := _game_type == "snakes"
 	if _classic_board_root != null:
-		_classic_board_root.visible = not use_hex
+		_classic_board_root.visible = (not is_snakes) and (not _is_hex_board)
 	if _hex_board_root != null:
-		_hex_board_root.visible = use_hex
+		_hex_board_root.visible = (not is_snakes) and _is_hex_board
+	if _snakes_board_root != null:
+		_snakes_board_root.visible = is_snakes
 	var preview_players := _players_for_count(_player_count) if _in_menu else _active_players
 	for key: String in _tokens.keys():
 		var tok: TokenMesh = _tokens[key]
-		tok.visible = preview_players.has(tok.seat)
+		if is_snakes:
+			tok.visible = preview_players.has(tok.seat) and tok.token_index == 0
+		else:
+			tok.visible = preview_players.has(tok.seat)
 		if tok.visible:
 			tok.position = _yard_pos(tok.seat, tok.token_index)
 			tok.scale = Vector3.ONE
+	if _turn_yard_ring != null and is_snakes:
+		_turn_yard_ring.visible = false
+	if _switch_game_btn != null:
+		_switch_game_btn.text = "⇄ Ludo" if is_snakes else "⇄ Snakes"
+
+
+func _set_hex_mode(use_hex: bool) -> void:
+	_is_hex_board = use_hex
+	_apply_board_visibility()
+
+
+func _set_game_type(next_game: String, save: bool = true) -> void:
+	_game_type = "snakes" if next_game == "snakes" else "ludo"
+	_is_hex_board = (_game_type == "ludo") and (_player_count > 4)
+	_apply_board_visibility()
+	if save:
+		_save_prefs()
+	_refresh_home_buttons()
 
 
 func _init_materials() -> void:
@@ -936,6 +976,7 @@ func _save_prefs() -> void:
 	_prefs["vs_bots"] = _vs_bots
 	_prefs["blocks"] = _blocks
 	_prefs["auto_move"] = _auto_move
+	_prefs["game_type"] = _game_type
 	GameThemes.save_prefs(_prefs)
 
 
@@ -1110,6 +1151,19 @@ func _build_hud() -> void:
 	_style_button(_home_button, Color(0.10, 0.12, 0.18, 0.90), Tokens.BOARD, Color(1, 1, 1, 0.16), 14, 8)
 	_home_button.pressed.connect(func() -> void: _set_menu_mode(true))
 	top_bar.add_child(_home_button)
+
+	_switch_game_btn = Button.new()
+	_switch_game_btn.text = "⇄ Ludo" if _game_type == "snakes" else "⇄ Snakes"
+	_switch_game_btn.custom_minimum_size = Vector2(96, Tokens.TOUCH_MIN)
+	_style_button(_switch_game_btn, Color(0.14, 0.17, 0.24, 0.92), Tokens.GOLD, Tokens.GOLD, 12, 8)
+	_switch_game_btn.pressed.connect(_on_switch_game_pressed)
+	top_bar.add_child(_switch_game_btn)
+
+	_switch_confirm = ConfirmationDialog.new()
+	_switch_confirm.title = "Switch game?"
+	_switch_confirm.ok_button_text = "Switch now"
+	_switch_confirm.confirmed.connect(_perform_game_switch)
+	add_child(_switch_confirm)
 
 	var turn_panel := PanelContainer.new()
 	turn_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.957, 0.945, 0.918, 0.94), Color(0.09, 0.11, 0.16, 0.14), 14, 14, 9))
@@ -1406,10 +1460,27 @@ func _build_home_overlay() -> void:
 	card.add_child(col)
 
 	var title := Label.new()
-	title.text = "Ludo 3D"
+	title.text = "Snake & Ladder" if _game_type == "snakes" else "Ludo 3D"
 	title.add_theme_color_override("font_color", Color("f4efe5"))
-	title.add_theme_font_size_override("font_size", 36)
+	title.add_theme_font_size_override("font_size", 32)
 	col.add_child(title)
+	_home_title_label = title
+
+	var game_row := HBoxContainer.new()
+	game_row.add_theme_constant_override("separation", 6)
+	col.add_child(game_row)
+	_home_game_ludo_btn = Button.new()
+	_home_game_ludo_btn.text = "Ludo"
+	_home_game_ludo_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_home_game_ludo_btn.custom_minimum_size = Vector2(0, 42)
+	_home_game_ludo_btn.pressed.connect(func() -> void: _set_game_type("ludo"))
+	game_row.add_child(_home_game_ludo_btn)
+	_home_game_snakes_btn = Button.new()
+	_home_game_snakes_btn.text = "Snake & Ladder"
+	_home_game_snakes_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_home_game_snakes_btn.custom_minimum_size = Vector2(0, 42)
+	_home_game_snakes_btn.pressed.connect(func() -> void: _set_game_type("snakes"))
+	game_row.add_child(_home_game_snakes_btn)
 
 	var subtitle := Label.new()
 	subtitle.text = "Choose your match and table style"
@@ -1451,6 +1522,7 @@ func _build_home_overlay() -> void:
 	count_label.add_theme_color_override("font_color", Color("d2d7e2"))
 	count_label.add_theme_font_size_override("font_size", 13)
 	col.add_child(count_label)
+	_home_count_label = count_label
 	var count_row := HBoxContainer.new()
 	count_row.add_theme_constant_override("separation", 6)
 	col.add_child(count_row)
@@ -1538,6 +1610,7 @@ func _build_home_overlay() -> void:
 	var toggles := HBoxContainer.new()
 	toggles.add_theme_constant_override("separation", 8)
 	col.add_child(toggles)
+	_home_toggles_row = toggles
 
 	_home_blocks_btn = Button.new()
 	_home_blocks_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1601,7 +1674,7 @@ func _build_home_overlay() -> void:
 	_style_button(create_btn, Color(0.14, 0.38, 0.30, 0.95), Tokens.BOARD, Color("3fa882"), 14, 8)
 	create_btn.pressed.connect(func() -> void:
 		_home_error_label.text = "Creating room..."
-		_online_session.connect_and_create(_server_url, _blocks, _player_name)
+		_online_session.connect_and_create(_server_url, _blocks, _player_name, _game_type)
 	)
 	col.add_child(create_btn)
 
@@ -1649,6 +1722,18 @@ func _refresh_home_buttons() -> void:
 	_home_mode_btn.text = "Play vs computer bots" if _vs_bots else "Pass & play (same device)"
 	_style_button(_home_mode_btn, idle_bg, idle_fg, act_b, 14, 8)
 	_mode_button.text = "vs Bots" if _vs_bots else "Pass & play"
+
+	var is_snakes := _game_type == "snakes"
+	if _home_title_label != null:
+		_home_title_label.text = "Snake & Ladder" if is_snakes else "Ludo 3D"
+	if _home_game_ludo_btn != null:
+		_style_button(_home_game_ludo_btn, active_bg if not is_snakes else idle_bg, active_fg if not is_snakes else idle_fg, act_b if not is_snakes else idle_b, 10, 6)
+	if _home_game_snakes_btn != null:
+		_style_button(_home_game_snakes_btn, active_bg if is_snakes else idle_bg, active_fg if is_snakes else idle_fg, act_b if is_snakes else idle_b, 10, 6)
+	if _home_count_label != null:
+		_home_count_label.text = "Players (2–6 · 10×10 board)" if is_snakes else "Players (2–6 · 5–6 uses Hex board)"
+	if _home_toggles_row != null:
+		_home_toggles_row.visible = not is_snakes
 
 	for i in range(_home_count_btns.size()):
 		var is_sel := (i + 2) == _player_count
@@ -1716,6 +1801,28 @@ func _build_lobby_overlay() -> void:
 	_lobby_code_label.add_theme_color_override("font_color", Color("f2b21b"))
 	_lobby_code_label.add_theme_font_size_override("font_size", 36)
 	col.add_child(_lobby_code_label)
+
+	var lobby_game_row := HBoxContainer.new()
+	lobby_game_row.add_theme_constant_override("separation", 8)
+	col.add_child(lobby_game_row)
+
+	_lobby_game_label = Label.new()
+	_lobby_game_label.text = "Game: Ludo"
+	_lobby_game_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lobby_game_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_lobby_game_label.add_theme_color_override("font_color", Color("e8dcc4"))
+	_lobby_game_label.add_theme_font_size_override("font_size", 15)
+	lobby_game_row.add_child(_lobby_game_label)
+
+	_lobby_switch_btn = Button.new()
+	_lobby_switch_btn.text = "⇄ Switch game"
+	_lobby_switch_btn.custom_minimum_size = Vector2(128, 38)
+	_style_button(_lobby_switch_btn, Color(0.14, 0.17, 0.24, 0.95), Tokens.GOLD, Tokens.GOLD, 10, 6)
+	_lobby_switch_btn.pressed.connect(func() -> void:
+		var next_g := "ludo" if _online_session.get_game_type() == "snakes" else "snakes"
+		_online_session.switch_game(next_g)
+	)
+	lobby_game_row.add_child(_lobby_switch_btn)
 
 	var copy_row := HBoxContainer.new()
 	copy_row.add_theme_constant_override("separation", 8)
@@ -1805,6 +1912,7 @@ func _build_online_session() -> void:
 		_video.handle_remote_frame(seat, jpg_b64)
 	)
 	_online_session.failed.connect(_on_online_failed)
+	_online_session.game_changed.connect(_on_online_game_changed)
 
 
 func _friendly_error(code: String) -> String:
@@ -1829,9 +1937,47 @@ func _on_online_failed(code: String) -> void:
 		_set_status(msg)
 
 
+func _on_online_game_changed(next_game: String) -> void:
+	_bot_gen += 1
+	_animating = false
+	_set_game_type(next_game, false)
+	if _lobby_game_label != null:
+		_lobby_game_label.text = "Game: Snake & Ladder" if next_game == "snakes" else "Game: Ludo"
+	if not _in_menu and _online_session.get_phase() != "lobby":
+		_result_overlay.visible = false
+		_die_badge.visible = false
+		_set_status("Switched to %s" % ("Snake & Ladder" if next_game == "snakes" else "Ludo"))
+		_on_state_changed(_current_state())
+
+
+func _on_switch_game_pressed() -> void:
+	var target_name := "Ludo" if _game_type == "snakes" else "Snake & Ladder"
+	if _is_online and not _online_session.is_host():
+		_set_status("Only the room host can switch games.")
+		return
+	if _current_phase() == "ended" or _current_phase() == "lobby":
+		_perform_game_switch()
+		return
+	_switch_confirm.dialog_text = "Start a fresh %s match now?" % target_name
+	_switch_confirm.popup_centered()
+
+
+func _perform_game_switch() -> void:
+	var next_game := "ludo" if _game_type == "snakes" else "snakes"
+	if _is_online:
+		_online_session.switch_game(next_game)
+	else:
+		_set_game_type(next_game, true)
+		_start_match()
+
+
 func _on_lobby_updated(seats: Array, host_id: String, my_user_id: String, phase: String) -> void:
 	if not _is_online:
 		return
+	if _lobby_game_label != null:
+		_lobby_game_label.text = "Game: Snake & Ladder" if _online_session.get_game_type() == "snakes" else "Game: Ludo"
+	if _lobby_switch_btn != null:
+		_lobby_switch_btn.disabled = (my_user_id != host_id)
 	if phase != "lobby":
 		_lobby_overlay.visible = false
 		if _in_menu:
@@ -1852,10 +1998,8 @@ func _on_lobby_updated(seats: Array, host_id: String, my_user_id: String, phase:
 					_stats_captures[s_num] = 0
 					_stats_sixes[s_num] = 0
 			_active_players = active
-			_set_hex_mode(active.size() > 4)
-			for key: String in _tokens.keys():
-				var tok: TokenMesh = _tokens[key]
-				tok.visible = _active_players.has(tok.seat)
+			_set_hex_mode(_game_type == "ludo" and active.size() > 4)
+			_apply_board_visibility()
 			_layout_squircles()
 		return
 
@@ -1989,22 +2133,15 @@ func _start_match() -> void:
 	_bot_gen += 1
 	_animating = false
 	_active_players = _players_for_count(_player_count)
-	_set_hex_mode(_active_players.size() > 4)
+	_is_hex_board = (_game_type == "ludo") and (_active_players.size() > 4)
+	_apply_board_visibility()
 	_stats_captures = {}
 	_stats_sixes = {}
 	for seat: int in _active_players:
 		_stats_captures[seat] = 0
 		_stats_sixes[seat] = 0
 
-	# Show only pawns belonging to active seats.
-	for key: String in _tokens.keys():
-		var tok: TokenMesh = _tokens[key]
-		tok.visible = _active_players.has(tok.seat)
-		if tok.visible:
-			tok.position = _yard_pos(tok.seat, tok.token_index)
-			tok.scale = Vector3.ONE
-
-	_session = LocalSession.new(_active_players, _blocks)
+	_session = LocalSession.new(_active_players, _blocks, _game_type)
 	_session.state_changed.connect(_on_state_changed)
 	_session.rolled.connect(_on_rolled)
 	_session.moved.connect(_on_moved)
@@ -2123,8 +2260,9 @@ func _sync_all_tokens(state: Dictionary) -> void:
 func _update_turn_yard_ring(seat: int) -> void:
 	if _turn_yard_ring == null or _in_menu:
 		return
-	_turn_yard_ring.visible = not _is_hex_board
-	if _is_hex_board:
+	var show_ring := (_game_type == "ludo") and (not _is_hex_board)
+	_turn_yard_ring.visible = show_ring
+	if not show_ring:
 		return
 	_turn_yard_ring.position = BoardLayout.grid_to_world(BoardLayout.YARD_CENTERS[seat], 0.146)
 	var mat := _turn_yard_ring.material_override as StandardMaterial3D
@@ -2169,6 +2307,20 @@ func _on_rolled(seat: int, value: int, legal: Array[int]) -> void:
 	_die_badge_label.text = " %d " % value
 	_audio.play_dice()
 	_die.roll_to(value, _reduce_motion, func() -> void: _shake_camera(0.06, 0.12))
+
+	if _game_type == "snakes":
+		if legal.is_empty():
+			var st_tokens: Dictionary = _current_state().get("tokens", {})
+			var s_arr: Array = st_tokens.get(str(seat), [0])
+			var cur_pos := int(s_arr[0]) if not s_arr.is_empty() else 0
+			if cur_pos == 0:
+				_set_status("%s rolled %d — need a 6 to enter!" % [_seat_title(seat), value])
+			else:
+				_set_status("%s rolled %d — exact 100 needed!" % [_seat_title(seat), value])
+		else:
+			_set_status("%s rolled %d!" % [_seat_title(seat), value])
+		_set_legal_highlights(-1, [])
+		return
 
 	var is_bot_turn := _is_bot(seat)
 	if legal.is_empty():
@@ -2218,6 +2370,12 @@ func _on_moved(seat: int, token_index: int, path: Array[int], captured: Array[Di
 
 	if _reduce_motion or path.is_empty():
 		_sync_all_tokens(_current_state())
+		if _game_type == "snakes" and _current_phase() == "ended":
+			var end_order: Array[int] = []
+			for f_v: Variant in _current_state().get("finished", []):
+				end_order.append(int(f_v))
+			if not end_order.is_empty():
+				_on_ended(end_order)
 		return
 
 	_animating = true
