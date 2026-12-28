@@ -27,7 +27,8 @@ Room codes: 6 characters from `23456789ABCDEFGHJKLMNPQRSTUVWXYZ`. Input is case-
 | 9 | `rematch` | client | `{}` |
 | 10 | `voice` | both (unreliable) | `{"seat","pcm"}` (8-bit ~16 kHz mono base64) |
 | 11 | `rtc_signal` | both (targeted) | `{"targetSeat","fromSeat","kind","data"}` (WebRTC SDP/ICE) |
-| 12 | `switch_game` | client (host) | `{"game":"ludo"|"snakes"}` |
+| 12 | `video` | both (unreliable) | `{"seat","jpg"}` (compact ~120x120 JPEG base64, ~7 fps) |
+| 13 | `switch_game` | client (host) | `{"game":"ludo"|"snakes"}` |
 
 - `phase`: `lobby`, `await_roll`, `await_move`, `ended`.
 - `game`: `ludo` or `snakes`. In `snakes`, rolling automatically applies the single-token move and emits `rolled`, `moved`, and `snapshot` in sequence.

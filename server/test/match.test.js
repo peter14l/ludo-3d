@@ -160,10 +160,18 @@ test("match enforces turn order, stale seq, reconnect, emote, and timeout bot", 
   assert.deepStrictEqual(Array.from(disp.sent[0].targets), ["u1"]);
   assert.deepStrictEqual(disp.sent[0].payload, { fromSeat: 2, kind: "offer", data: "sdp-offer" });
 
+  // Compact webcam video frame relays sender seat and jpg.
+  disp.sent.length = 0;
+  state = b.matchLoop(null, null, nk, disp, 11, state, [
+    msg(p2, 12, { jpg: "/9j/4AAQ" }),
+  ]).state;
+  assert.strictEqual(disp.sent[0].opCode, 12);
+  assert.deepStrictEqual(disp.sent[0].payload, { seat: 2, jpg: "/9j/4AAQ" });
+
   // Timeout forces server bot roll.
   state.deadline = Date.now() - 1000;
   disp.sent.length = 0;
-  state = b.matchLoop(null, null, nk, disp, 11, state, []).state;
+  state = b.matchLoop(null, null, nk, disp, 12, state, []).state;
   assert.ok(disp.sent.some((m) => m.opCode === 4));
 });
 
@@ -193,14 +201,14 @@ test("match switches cleanly between ludo and snakes for up to 6 players", () =>
 
   // Non-host cannot switch game.
   disp.sent.length = 0;
-  state = b.matchLoop(null, null, nk, disp, 2, state, [msg(p2, 12, { game: "snakes" })]).state;
+  state = b.matchLoop(null, null, nk, disp, 2, state, [msg(p2, 13, { game: "snakes" })]).state;
   assert.strictEqual(state.game, "ludo");
   assert.strictEqual(disp.sent[0].opCode, 8);
   assert.strictEqual(disp.sent[0].payload.code, "not_your_turn");
 
   // Host switches to snakes in lobby.
   disp.sent.length = 0;
-  state = b.matchLoop(null, null, nk, disp, 3, state, [msg(p1, 12, { game: "snakes" })]).state;
+  state = b.matchLoop(null, null, nk, disp, 3, state, [msg(p1, 13, { game: "snakes" })]).state;
   assert.strictEqual(state.game, "snakes");
   assert.strictEqual(disp.sent[0].opCode, 1);
   assert.strictEqual(disp.sent[0].payload.game, "snakes");
@@ -220,7 +228,7 @@ test("match switches cleanly between ludo and snakes for up to 6 players", () =>
 
   // Host switches back to ludo mid-match -> resets immediately to fresh ludo match.
   disp.sent.length = 0;
-  state = b.matchLoop(null, null, nk, disp, 6, state, [msg(p1, 12, { game: "ludo" })]).state;
+  state = b.matchLoop(null, null, nk, disp, 6, state, [msg(p1, 13, { game: "ludo" })]).state;
   assert.strictEqual(state.game, "ludo");
   assert.strictEqual(state.phase, "await_roll");
   assert.deepStrictEqual(Array.from(state.rules.tokens["0"]), [-1, -1, -1, -1]);

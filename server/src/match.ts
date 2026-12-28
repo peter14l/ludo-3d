@@ -19,9 +19,11 @@ const OP_ERROR = 8;
 const OP_REMATCH = 9;
 const OP_VOICE = 10;
 const OP_RTC_SIGNAL = 11;
-const OP_SWITCH_GAME = 12;
+const OP_VIDEO = 12;
+const OP_SWITCH_GAME = 13;
 const MAX_VOICE_PAYLOAD_BYTES = 16384;
 const MAX_SIGNAL_PAYLOAD_BYTES = 32768;
+const MAX_VIDEO_PAYLOAD_BYTES = 24576;
 
 interface SeatSlot {
   slot: number;
@@ -548,6 +550,22 @@ function matchLoop(
         [targetPresence],
         sender,
         true,
+      );
+    } else if (msg.opCode === OP_VIDEO) {
+      if (raw.length === 0 || raw.length > MAX_VIDEO_PAYLOAD_BYTES) {
+        continue;
+      }
+      const jpgData = typeof payload["jpg"] === "string" ? String(payload["jpg"]) : "";
+      if (!jpgData || jpgData.length > MAX_VIDEO_PAYLOAD_BYTES) {
+        continue;
+      }
+      // Relay compact webcam JPEG frame to other seats (unreliable = true, low latency).
+      dispatcher.broadcastMessage(
+        OP_VIDEO,
+        JSON.stringify({ seat: slot.seat, jpg: jpgData }),
+        null,
+        sender,
+        false,
       );
     } else if (msg.opCode === OP_SWITCH_GAME) {
       if (sender.userId !== state.hostUserId) {
