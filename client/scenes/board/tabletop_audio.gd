@@ -7,12 +7,14 @@ var muted: bool = false
 var _clack_player: AudioStreamPlayer
 var _dice_player: AudioStreamPlayer
 var _chime_player: AudioStreamPlayer
+var _fanfare_player: AudioStreamPlayer
 
 
 func _ready() -> void:
 	_clack_player = _make_player(_gen_wood_clack(), -6.0)
 	_dice_player = _make_player(_gen_dice_roll(), -4.0)
 	_chime_player = _make_player(_gen_brass_chime(), -7.0)
+	_fanfare_player = _make_player(_gen_fanfare(), -6.0)
 
 
 func _make_player(stream: AudioStreamWAV, volume_db: float) -> AudioStreamPlayer:
@@ -38,6 +40,11 @@ func play_dice() -> void:
 func play_chime() -> void:
 	if not muted and _chime_player != null:
 		_chime_player.play()
+
+
+func play_fanfare() -> void:
+	if not muted and _fanfare_player != null:
+		_fanfare_player.play()
 
 
 func _pack_pcm(samples: PackedFloat32Array, mix_rate: int = 22050) -> AudioStreamWAV:
@@ -100,4 +107,24 @@ func _gen_brass_chime() -> AudioStreamWAV:
 		var env := exp(-t * 6.5)
 		var s := sin(TAU * 587.33 * t) * 0.45 + sin(TAU * 880.0 * t) * 0.30 + sin(TAU * 1174.66 * t) * 0.18
 		buf[i] = s * env * 0.72
+	return _pack_pcm(buf, rate)
+
+
+func _gen_fanfare() -> AudioStreamWAV:
+	var rate := 22050
+	var dur := 0.95
+	var count := int(rate * dur)
+	var buf := PackedFloat32Array()
+	buf.resize(count)
+	var notes := [523.25, 659.25, 783.99, 1046.50]
+	for i in range(count):
+		var t := float(i) / float(rate)
+		var sample := 0.0
+		for n_idx in range(notes.size()):
+			var start := float(n_idx) * 0.12
+			var dt := t - start
+			if dt >= 0.0:
+				var env := exp(-dt * 4.2)
+				sample += env * (sin(TAU * float(notes[n_idx]) * dt) * 0.38 + sin(TAU * float(notes[n_idx]) * 2.0 * dt) * 0.12)
+		buf[i] = clampf(sample * 0.7, -1.0, 1.0)
 	return _pack_pcm(buf, rate)

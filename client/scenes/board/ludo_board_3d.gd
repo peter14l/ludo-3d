@@ -17,6 +17,12 @@ const REACTIONS: Array[Dictionary] = [
 const DEFAULT_SERVER_URL := "https://charms-presentations-implies-responding.trycloudflare.com"
 
 var _prefs: Dictionary = {}
+var _profile: Dictionary = {}
+var _confetti: ConfettiOverlay
+var _home_progress_label: Label
+var _result_reward_label: Label
+var _result_xp_bar: ProgressBar
+var _result_level_label: Label
 var _player_name: String = "You"
 var _squircle_size_tier: int = 1
 var _graphics_tier: int = -1
@@ -129,6 +135,7 @@ var _animating: bool = false
 
 func _ready() -> void:
 	_prefs = GameThemes.load_prefs()
+	_profile = Progression.load_profile()
 	_player_name = str(_prefs["player_name"])
 	_squircle_size_tier = int(_prefs["squircle_size"])
 	_graphics_tier = int(_prefs["graphics_tier"])
@@ -141,6 +148,8 @@ func _ready() -> void:
 
 	_audio = TabletopAudio.new()
 	add_child(_audio)
+	_confetti = ConfettiOverlay.new()
+	add_child(_confetti)
 	_voice = VoiceChat.new()
 	add_child(_voice)
 	_voice.chunk_ready.connect(func(pcm_b64: String) -> void:
@@ -1404,6 +1413,11 @@ func _build_home_overlay() -> void:
 	subtitle.add_theme_font_size_override("font_size", 14)
 	col.add_child(subtitle)
 
+	_home_progress_label = Label.new()
+	_home_progress_label.add_theme_color_override("font_color", Color("f2b21b"))
+	_home_progress_label.add_theme_font_size_override("font_size", 13)
+	col.add_child(_home_progress_label)
+
 	_home_name_input = LineEdit.new()
 	_home_name_input.text = _player_name
 	_home_name_input.placeholder_text = "Your display name"
@@ -1466,6 +1480,17 @@ func _build_home_overlay() -> void:
 		btn.custom_minimum_size = Vector2(0, 40)
 		var idx := i
 		btn.pressed.connect(func() -> void:
+			var bid := str(GameThemes.BOARD_THEMES[idx]["id"])
+			if not Progression.is_unlocked(_profile, "board", bid):
+				if Progression.try_unlock(_profile, "board", bid):
+					Progression.save_profile(_profile)
+					_audio.play_fanfare()
+					_confetti.burst(_reduce_motion)
+					_home_error_label.text = "Unlocked %s!" % str(GameThemes.BOARD_THEMES[idx]["label"])
+				else:
+					var need := Progression.cost_for("board", bid) - int(_profile.get("coins", 0))
+					_home_error_label.text = "Need %d more coins to unlock." % need
+					return
 			_apply_board_theme(idx)
 			_refresh_home_buttons()
 		)
@@ -1488,6 +1513,17 @@ func _build_home_overlay() -> void:
 		btn.custom_minimum_size = Vector2(0, 40)
 		var idx := i
 		btn.pressed.connect(func() -> void:
+			var pid := str(GameThemes.PAWN_STYLES[idx]["id"])
+			if not Progression.is_unlocked(_profile, "pawn", pid):
+				if Progression.try_unlock(_profile, "pawn", pid):
+					Progression.save_profile(_profile)
+					_audio.play_fanfare()
+					_confetti.burst(_reduce_motion)
+					_home_error_label.text = "Unlocked %s!" % str(GameThemes.PAWN_STYLES[idx]["label"])
+				else:
+					var need := Progression.cost_for("pawn", pid) - int(_profile.get("coins", 0))
+					_home_error_label.text = "Need %d more coins to unlock." % need
+					return
 			_apply_pawn_style(idx)
 			_refresh_home_buttons()
 		)
@@ -1615,10 +1651,23 @@ func _refresh_home_buttons() -> void:
 		_style_button(_home_count_btns[i], active_bg if is_sel else idle_bg, active_fg if is_sel else idle_fg, act_b if is_sel else idle_b, 10, 6)
 	for i in range(_home_board_btns.size()):
 		var is_sel := i == _board_theme_idx
+		var bid := str(GameThemes.BOARD_THEMES[i]["id"])
+		var b_label := str(GameThemes.BOARD_THEMES[i]["label"])
+		if not Progression.is_unlocked(_profile, "board", bid):
+			b_label += " (%d)" % Progression.cost_for("board", bid)
+		_home_board_btns[i].text = b_label
 		_style_button(_home_board_btns[i], active_bg if is_sel else idle_bg, active_fg if is_sel else idle_fg, act_b if is_sel else idle_b, 12, 6)
 	for i in range(_home_pawn_btns.size()):
 		var is_sel := i == _pawn_style_idx
+		var pid := str(GameThemes.PAWN_STYLES[i]["id"])
+		var p_label := str(GameThemes.PAWN_STYLES[i]["label"]).split(" ")[0]
+		if not Progression.is_unlocked(_profile, "pawn", pid):
+			p_label += " (%d)" % Progression.cost_for("pawn", pid)
+		_home_pawn_btns[i].text = p_label
 		_style_button(_home_pawn_btns[i], active_bg if is_sel else idle_bg, active_fg if is_sel else idle_fg, act_b if is_sel else idle_b, 8, 6)
+	if _home_progress_label != null:
+		var lvl := Progression.level_for_xp(int(_profile.get("xp", 0)))
+		_home_progress_label.text = "Level %d  ·  %d coins  ·  %d wins" % [lvl, int(_profile.get("coins", 0)), int(_profile.get("wins", 0))]
 
 	_home_blocks_btn.text = "Blocks: On" if _blocks else "Blocks: Off"
 	_style_button(_home_blocks_btn, active_bg if _blocks else idle_bg, active_fg if _blocks else idle_fg, act_b if _blocks else idle_b, 8, 6)
@@ -1865,6 +1914,24 @@ func _build_result_overlay() -> void:
 	_result_list = VBoxContainer.new()
 	_result_list.add_theme_constant_override("separation", 8)
 	col.add_child(_result_list)
+
+	_result_reward_label = Label.new()
+	_result_reward_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_result_reward_label.add_theme_color_override("font_color", Color("f2b21b"))
+	_result_reward_label.add_theme_font_size_override("font_size", 16)
+	col.add_child(_result_reward_label)
+
+	_result_level_label = Label.new()
+	_result_level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_result_level_label.add_theme_color_override("font_color", Color("d2d7e2"))
+	_result_level_label.add_theme_font_size_override("font_size", 13)
+	col.add_child(_result_level_label)
+
+	_result_xp_bar = ProgressBar.new()
+	_result_xp_bar.max_value = Progression.XP_PER_LEVEL
+	_result_xp_bar.show_percentage = false
+	_result_xp_bar.custom_minimum_size = Vector2(0, 12)
+	col.add_child(_result_xp_bar)
 
 	var btn_row := HBoxContainer.new()
 	btn_row.add_theme_constant_override("separation", 10)
@@ -2191,21 +2258,37 @@ func _on_moved(seat: int, token_index: int, path: Array[int], captured: Array[Di
 
 
 func _on_ended(order: Array[int]) -> void:
-	_audio.play_chime()
 	_turn_yard_ring.visible = false
 	for child: Node in _result_list.get_children():
 		child.queue_free()
 	var ranks: Array[String] = ["1st", "2nd", "3rd", "4th", "5th", "6th"]
+	var my_seat := _online_session.get_my_seat() if _is_online else 0
+	var my_rank := order.find(my_seat)
+	if my_rank == -1:
+		my_rank = order.size() - 1
+	var my_reward := Progression.calculate_match_reward(
+		my_rank,
+		int(_stats_captures.get(my_seat, 0)),
+		int(_stats_sixes.get(my_seat, 0)),
+	)
+	my_reward["won"] = my_rank == 0
+	var old_xp_in_lvl := Progression.xp_into_level(int(_profile.get("xp", 0)))
+	var progress_res := Progression.apply_reward(_profile, my_reward)
+	Progression.save_profile(_profile)
+	_refresh_home_buttons()
+
 	for i in range(order.size()):
 		var seat := order[i]
+		var r_info := Progression.calculate_match_reward(i, int(_stats_captures.get(seat, 0)), int(_stats_sixes.get(seat, 0)))
 		var row_panel := PanelContainer.new()
 		row_panel.add_theme_stylebox_override("panel", _make_panel_style(Color(0.12, 0.14, 0.20, 0.92), Tokens.SEAT_COLORS[seat], 10, 14, 8))
 		var lbl := Label.new()
 		var rank: String = ranks[i] if i < ranks.size() else "%dth" % (i + 1)
-		lbl.text = "%s  %s %s   —   %d captures, %d sixes" % [
+		lbl.text = "%s  %s %s  ·  +%d coins  (%d cap, %d sixes)" % [
 			rank,
 			SEAT_SHAPES[seat],
 			_seat_title(seat),
+			int(r_info["coins"]),
 			int(_stats_captures.get(seat, 0)),
 			int(_stats_sixes.get(seat, 0)),
 		]
@@ -2213,6 +2296,31 @@ func _on_ended(order: Array[int]) -> void:
 		lbl.add_theme_font_size_override("font_size", 14)
 		row_panel.add_child(lbl)
 		_result_list.add_child(row_panel)
+
+	var leveled_up := bool(progress_res["leveled_up"])
+	var new_lvl := int(progress_res["new_level"])
+	_result_reward_label.text = "+%d coins  ·  +%d XP" % [int(my_reward["coins"]), int(my_reward["xp"])]
+	if leveled_up:
+		_result_level_label.text = "LEVEL UP! Now Level %d" % new_lvl
+		_audio.play_fanfare()
+		_confetti.burst(_reduce_motion)
+	else:
+		_result_level_label.text = "Level %d  (%d / %d XP)" % [new_lvl, int(progress_res["xp_in_level"]), Progression.XP_PER_LEVEL]
+		if my_rank == 0:
+			_audio.play_fanfare()
+			_confetti.burst(_reduce_motion)
+		else:
+			_audio.play_chime()
+
+	_result_xp_bar.value = old_xp_in_lvl
+	var target_xp := float(progress_res["xp_in_level"])
+	if _reduce_motion:
+		_result_xp_bar.value = target_xp
+	else:
+		var xp_tw := create_tween()
+		xp_tw.tween_property(_result_xp_bar, "value", target_xp, 0.85)\
+			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
 	_result_overlay.visible = true
 	_roll_button.disabled = true
 	_set_status("")
