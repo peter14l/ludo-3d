@@ -1,5 +1,5 @@
 PackageIdentifier: peter14l.Ludo3D
-PackageVersion: 0.1.0
+PackageVersion: 0.1.4
 PackageName: Ludo 3D
 Publisher: peter14l
 ShortDescription: Cross-platform 3D Ludo with private online rooms (2-6 players).
@@ -8,7 +8,7 @@ PackageUrl: https://github.com/peter14l/ludo-3d
 Installers:
   - Architecture: x64
     InstallerType: portable
-    InstallerUrl: https://github.com/peter14l/ludo-3d/releases/download/v0.1.0/ludo-windows-x86_64.exe
-    InstallerSha256: REPLACE_WITH_RELEASE_SHA256
+    InstallerUrl: https://github.com/peter14l/ludo-3d/releases/download/v0.1.4/ludo-windows-x86_64.exe
+    InstallerSha256: 08E34DE0BF325EBC7FF3B0FA483EB945294F67ECE41EB81756F229DBAAA218BA
 ManifestType: singleton
 ManifestVersion: 1.6.0
