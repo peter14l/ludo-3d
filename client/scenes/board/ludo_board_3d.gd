@@ -1081,9 +1081,10 @@ func _build_hud() -> void:
 	root.add_theme_constant_override("separation", Tokens.SPACE)
 	margin.add_child(root)
 
-	var top_bar := HBoxContainer.new()
+	var top_bar := HFlowContainer.new()
 	top_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	top_bar.add_theme_constant_override("separation", Tokens.SPACE)
+	top_bar.add_theme_constant_override("h_separation", 6)
+	top_bar.add_theme_constant_override("v_separation", 6)
 	root.add_child(top_bar)
 
 	_home_button = Button.new()
@@ -1290,11 +1291,12 @@ func _layout_squircles() -> void:
 	if _squircles.is_empty():
 		return
 	var vp := get_viewport().get_visible_rect().size
-	var pad_x := 20.0
-	var top_y := 78.0
-	var card_h := _squircles[0].total_height_estimate()
-	var card_w := _squircles[0].total_width_estimate()
-	var bot_y := maxf(top_y + 120.0, vp.y - card_h - 116.0)
+	var pad_x := 14.0
+	var top_y := 88.0 if vp.x >= 960.0 else 132.0
+	var squircle_scale := clampf(minf(vp.x / 1180.0, vp.y / 720.0), 0.58, 1.0)
+	var card_h := _squircles[0].total_height_estimate() * squircle_scale
+	var card_w := _squircles[0].total_width_estimate() * squircle_scale
+	var bot_y := maxf(top_y + 100.0, vp.y - card_h - 116.0)
 	var mid_y := (top_y + bot_y) * 0.5
 	var right_x := maxf(pad_x, vp.x - card_w - pad_x)
 
@@ -1321,6 +1323,7 @@ func _layout_squircles() -> void:
 		if not sq.visible:
 			continue
 		sq.position = hex_slots[seat] if _is_hex_board else classic_slots[clampi(seat, 0, 3)]
+		sq.scale = Vector2(squircle_scale, squircle_scale)
 		sq.set_player_name(_seat_title(seat))
 		sq.set_active(seat == _active_seat)
 
@@ -1360,14 +1363,20 @@ func _build_home_overlay() -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(row)
 
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(336, 0)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	row.add_child(scroll)
+
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(360, 0)
-	card.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.07, 0.08, 0.12, 0.88), Color(0.76, 0.62, 0.34, 0.42), 18, 24, 22))
-	row.add_child(card)
+	card.custom_minimum_size = Vector2(320, 0)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.add_theme_stylebox_override("panel", _make_panel_style(Color(0.07, 0.08, 0.12, 0.90), Color(0.76, 0.62, 0.34, 0.42), 16, 18, 16))
+	scroll.add_child(card)
 
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 12)
+	col.add_theme_constant_override("separation", 8)
 	card.add_child(col)
 
 	var title := Label.new()

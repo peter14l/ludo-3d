@@ -9,14 +9,14 @@ const RADII: Array[int] = [24, 34, 46]
 const SQUIRCLE_SHADER := """
 shader_type canvas_item;
 uniform float radius_norm : hint_range(0.0, 0.5) = 0.24;
+uniform float tex_aspect : hint_range(0.25, 4.0) = 1.7778;
 void fragment() {
-	vec2 tsz = vec2(textureSize(TEXTURE, 0));
-	float tex_aspect = tsz.x / max(tsz.y, 1.0);
+	float a = clamp(tex_aspect, 0.25, 4.0);
 	vec2 uv = UV;
-	if (tex_aspect > 1.0) {
-		uv.x = (uv.x - 0.5) / tex_aspect + 0.5;
+	if (a > 1.0) {
+		uv.x = (uv.x - 0.5) / a + 0.5;
 	} else {
-		uv.y = (uv.y - 0.5) * tex_aspect + 0.5;
+		uv.y = (uv.y - 0.5) * a + 0.5;
 	}
 	vec4 tex = texture(TEXTURE, clamp(uv, vec2(0.0), vec2(1.0)));
 	vec2 p = UV - vec2(0.5);
@@ -41,6 +41,7 @@ var _reaction_tween: Tween
 var _size_tier: int = 1
 var _is_active: bool = false
 var _is_speaking: bool = false
+var _cached_state_key: String = ""
 var _video_rect: TextureRect
 
 
@@ -227,12 +228,29 @@ func set_video_texture(tex: Texture2D, mirrored: bool = false) -> void:
 		return
 	_video_rect.texture = tex
 	_video_rect.flip_h = mirrored
+	if tex != null and _video_rect.material is ShaderMaterial:
+		var tw := float(tex.get_width())
+		var th := float(tex.get_height())
+		if tw > 16.0 and th > 16.0:
+			(_video_rect.material as ShaderMaterial).set_shader_parameter("tex_aspect", clampf(tw / th, 0.25, 4.0))
 	_video_rect.visible = tex != null
 	if _monogram != null:
 		_monogram.visible = tex == null
 
 
+func _process(_delta: float) -> void:
+	if _video_rect != null and _video_rect.visible and _video_rect.texture != null and _video_rect.material is ShaderMaterial:
+		var tw := float(_video_rect.texture.get_width())
+		var th := float(_video_rect.texture.get_height())
+		if tw > 16.0 and th > 16.0:
+			(_video_rect.material as ShaderMaterial).set_shader_parameter("tex_aspect", clampf(tw / th, 0.25, 4.0))
+
+
 func _update_frame_style() -> void:
+	var key := "%d:%s:%s" % [_size_tier, str(_is_active), str(_is_speaking)]
+	if key == _cached_state_key:
+		return
+	_cached_state_key = key
 	var seat_color: Color = Tokens.SEAT_COLORS[clampi(seat, 0, Tokens.SEAT_COLORS.size() - 1)]
 	var r := RADII[_size_tier]
 	var border_col := seat_color.lightened(0.10)
