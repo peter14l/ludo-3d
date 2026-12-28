@@ -5,7 +5,7 @@ extends RefCounted
 func run() -> Array[String]:
 	var failures: Array[String] = []
 
-	# 78 unique main-track positions.
+	# 78 unique main-track positions AND every consecutive step is strictly adjacent (no cross-arm jumps!).
 	var seen_track := {}
 	for sq in range(78):
 		var pos := HexBoardLayout.track_position(sq)
@@ -13,6 +13,10 @@ func run() -> Array[String]:
 		if seen_track.has(key):
 			failures.append("duplicate hex track position at square %d: %s" % [sq, key])
 		seen_track[key] = true
+		var next_pos := HexBoardLayout.track_position((sq + 1) % 78)
+		var step_dist := pos.distance_to(next_pos)
+		if step_dist > 1.05:
+			failures.append("hex track jump between %d and %d: %.2f units" % [sq, (sq + 1) % 78, step_dist])
 
 	# 30 unique home-column positions (6 seats x 5 steps).
 	var seen_home := {}

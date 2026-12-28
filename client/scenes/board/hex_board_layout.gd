@@ -44,16 +44,16 @@ static func track_position(square: int, y: float = BOARD_TOP_Y) -> Vector3:
 	var local := idx % 13
 	var next_arm := (arm + 1) % ARM_COUNT
 	if local <= 4:
-		# 0..4: inward along own arm's left lane (-1)
-		return _arm_point(arm, 4 - local, -1.0, y)
+		# 0..4: inward along own arm's clockwise-facing lane (+1, facing next_arm)
+		return _arm_point(arm, 4 - local, 1.0, y)
 	if local <= 10:
-		# 5..10: outward along next arm's right lane (+1)
-		return _arm_point(next_arm, local - 5, 1.0, y)
+		# 5..10: outward along next_arm's counter-clockwise-facing lane (-1, facing arm)
+		return _arm_point(next_arm, local - 5, -1.0, y)
 	if local == 11:
 		# 11: tip center square right before home column
 		return _arm_point(next_arm, 5, 0.0, y)
-	# 12: tip corner square feeding into next arm's start square (0)
-	return _arm_point(next_arm, 5, -1.0, y)
+	# 12: tip corner square feeding into next_arm's start square (0)
+	return _arm_point(next_arm, 5, 1.0, y)
 
 
 static func track_rotation_y(square: int) -> float:
