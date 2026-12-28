@@ -160,10 +160,18 @@ test("match enforces turn order, stale seq, reconnect, emote, and timeout bot", 
   assert.deepStrictEqual(Array.from(disp.sent[0].targets), ["u1"]);
   assert.deepStrictEqual(disp.sent[0].payload, { fromSeat: 2, kind: "offer", data: "sdp-offer" });
 
+  // Compact webcam video frame relays sender seat and jpg.
+  disp.sent.length = 0;
+  state = b.matchLoop(null, null, nk, disp, 11, state, [
+    msg(p2, 12, { jpg: "/9j/4AAQ" }),
+  ]).state;
+  assert.strictEqual(disp.sent[0].opCode, 12);
+  assert.deepStrictEqual(disp.sent[0].payload, { seat: 2, jpg: "/9j/4AAQ" });
+
   // Timeout forces server bot roll.
   state.deadline = Date.now() - 1000;
   disp.sent.length = 0;
-  state = b.matchLoop(null, null, nk, disp, 11, state, []).state;
+  state = b.matchLoop(null, null, nk, disp, 12, state, []).state;
   assert.ok(disp.sent.some((m) => m.opCode === 4));
 });
 

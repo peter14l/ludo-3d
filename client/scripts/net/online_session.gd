@@ -14,6 +14,7 @@ signal lobby_updated(seats: Array, host_id: String, my_user_id: String, phase: S
 signal emoted(emote_id: String, seat: int)
 signal voice_received(seat: int, pcm_b64: String)
 signal rtc_signal_received(from_seat: int, kind: String, data: String)
+signal video_received(seat: int, jpg_b64: String)
 
 const PROTOCOL_VERSION := 1
 const DEVICE_ID_PATH := "user://device_id.txt"
@@ -29,6 +30,7 @@ const OP_ERROR := 8
 const OP_REMATCH := 9
 const OP_VOICE := 10
 const OP_RTC_SIGNAL := 11
+const OP_VIDEO := 12
 
 var _my_name: String = "You"
 var server_url: String = "http://127.0.0.1:7350"
@@ -367,6 +369,11 @@ func _handle_ws_packet(text: String) -> void:
 			var sig_data := str(decoded.get("data", ""))
 			if from_seat >= 0 and not sig_kind.is_empty() and not sig_data.is_empty():
 				rtc_signal_received.emit(from_seat, sig_kind, sig_data)
+		OP_VIDEO:
+			var vid_seat := int(decoded.get("seat", -1))
+			var jpg := str(decoded.get("jpg", ""))
+			if vid_seat >= 0 and not jpg.is_empty():
+				video_received.emit(vid_seat, jpg)
 		OP_ERROR:
 			failed.emit(str(decoded.get("code", "bad_request")))
 
@@ -397,6 +404,10 @@ func send_voice(pcm_b64: String) -> void:
 
 func send_rtc_signal(target_seat: int, kind: String, data: String) -> void:
 	_send_match_op(OP_RTC_SIGNAL, {"targetSeat": target_seat, "kind": kind, "data": data})
+
+
+func send_video(jpg_b64: String) -> void:
+	_send_match_op(OP_VIDEO, {"jpg": jpg_b64})
 
 
 func leave() -> void:

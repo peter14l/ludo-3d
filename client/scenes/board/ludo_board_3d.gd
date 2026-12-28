@@ -172,7 +172,11 @@ func _ready() -> void:
 	)
 	_video.remote_texture_changed.connect(func(seat: int, tex: Texture2D) -> void:
 		if seat >= 0 and seat < _squircles.size():
-			_squircles[seat].set_video_texture(tex)
+			_squircles[seat].set_video_texture(tex, false)
+	)
+	_video.frame_ready.connect(func(jpg_b64: String) -> void:
+		if _is_online:
+			_online_session.send_video(jpg_b64)
 	)
 	_video.signal_out.connect(func(target_seat: int, kind: String, data: String) -> void:
 		if _is_online:
@@ -1796,6 +1800,9 @@ func _build_online_session() -> void:
 	)
 	_online_session.rtc_signal_received.connect(func(from_seat: int, kind: String, data: String) -> void:
 		_video.handle_signal(from_seat, kind, data)
+	)
+	_online_session.video_received.connect(func(seat: int, jpg_b64: String) -> void:
+		_video.handle_remote_frame(seat, jpg_b64)
 	)
 	_online_session.failed.connect(_on_online_failed)
 
