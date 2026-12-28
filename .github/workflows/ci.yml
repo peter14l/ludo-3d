@@ -35,12 +35,26 @@ jobs:
           cache-dependency-path: server/package-lock.json
       - run: npm ci
       - run: npm test
+      - name: Install PostgreSQL and Nakama 3.43.1 binary
+        run: |
+          sudo service postgresql start
+          sudo -u postgres psql -c "ALTER USER postgres WITH PASSWORD 'localdev';"
+          sudo -u postgres psql -c "CREATE DATABASE nakama;"
+          curl -fsSL -o /tmp/nakama.tar.gz \
+            https://github.com/heroiclabs/nakama/releases/download/v3.43.1/nakama-3.43.1-linux-amd64.tar.gz
+          mkdir -p "$RUNNER_TEMP/nakama"
+          tar -xzf /tmp/nakama.tar.gz -C "$RUNNER_TEMP/nakama" nakama
       - name: Boot Nakama and call health
         run: |
-          docker compose up -d
+          "$RUNNER_TEMP/nakama/nakama" migrate up \
+            --database.address postgres:localdev@127.0.0.1:5432/nakama
+          "$RUNNER_TEMP/nakama/nakama" \
+            --database.address postgres:localdev@127.0.0.1:5432/nakama \
+            --runtime.path "$PWD/build" --runtime.js_entrypoint index.js \
+            --console.address 127.0.0.1 > "$RUNNER_TEMP/nakama.log" 2>&1 &
           for i in $(seq 1 40); do
             if curl -fs "http://127.0.0.1:7350/v2/rpc/health?http_key=defaulthttpkey" | grep -q protocol; then exit 0; fi
-            sleep 3
+            sleep 1
           done
-          docker compose logs
+          cat "$RUNNER_TEMP/nakama.log"
           exit 1

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>ludo-3d</id>
+    <version>0.1.0</version>
+    <title>Ludo 3D</title>
+    <authors>peter14l</authors>
+    <projectUrl>https://github.com/peter14l/ludo-3d</projectUrl>
+    <description>Cross-platform 3D Ludo with private online rooms (2-6 players).</description>
+    <tags>ludo game 3d board multiplayer</tags>
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+  </files>
+</package>

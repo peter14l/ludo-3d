@@ -1,0 +1,15 @@
+# Maintainer: peter14l
+pkgname=ludo-3d-bin
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Cross-platform 3D Ludo with private online rooms (2-6 players)"
+arch=('x86_64')
+url="https://github.com/peter14l/ludo-3d"
+license=('MIT')
+depends=('glibc' 'libx11' 'libxcursor' 'libxrandr' 'libxi' 'vulkan-icd-loader')
+source=("https://github.com/peter14l/ludo-3d/releases/download/v${pkgver}/ludo-linux-x86_64.tar.gz")
+sha256sums=('SKIP')
+
+package() {
+  install -Dm755 "${srcdir}/ludo" "${pkgdir}/usr/bin/ludo-3d"
+}
