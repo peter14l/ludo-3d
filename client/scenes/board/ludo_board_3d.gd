@@ -232,7 +232,7 @@ func _check_invite_link() -> void:
 
 
 func _process(delta: float) -> void:
-	if _bench_active and not _reduce_motion:
+	if _bench_active and not _reduce_motion and not OS.has_feature("web"):
 		_bench_elapsed += delta
 		_bench_frames += 1
 		if _bench_elapsed >= 0.55 and _bench_frames >= 3:
@@ -242,7 +242,7 @@ func _process(delta: float) -> void:
 			GraphicsTuner.apply_to_scene(_graphics_tier, get_viewport(), _env, _spot_light, _camera, _dust_particles)
 			_save_prefs()
 			_refresh_home_buttons()
-	if _in_menu and not _reduce_motion and not _orbit_dragging:
+	if _in_menu and not _reduce_motion and not _orbit_dragging and not OS.has_feature("web"):
 		_orbit_yaw += delta * 0.14
 		_apply_orbit_camera()
 
@@ -1048,9 +1048,10 @@ func _make_panel_style(bg: Color, border: Color, radius: int = 12, pad_x: int = 
 	style.content_margin_right = pad_x
 	style.content_margin_top = pad_y
 	style.content_margin_bottom = pad_y
-	style.shadow_color = Color(0.0, 0.0, 0.0, 0.34)
-	style.shadow_size = 10
-	style.shadow_offset = Vector2(0, 4)
+	if not OS.has_feature("web"):
+		style.shadow_color = Color(0.0, 0.0, 0.0, 0.34)
+		style.shadow_size = 10
+		style.shadow_offset = Vector2(0, 4)
 	return style
 
 
@@ -1297,9 +1298,16 @@ func _layout_squircles() -> void:
 	var vp := get_viewport().get_visible_rect().size
 	var pad_x := 14.0
 	var top_y := 88.0 if vp.x >= 960.0 else 132.0
-	var squircle_scale := clampf(minf(vp.x / 1180.0, vp.y / 720.0), 0.58, 1.0)
-	var card_h := _squircles[0].total_height_estimate() * squircle_scale
-	var card_w := _squircles[0].total_width_estimate() * squircle_scale
+	# Use integer size tier clamping instead of fractional Control.scale so UI never shimmers.
+	var effective_tier := _squircle_size_tier
+	if vp.x < 900.0 or vp.y < 620.0:
+		effective_tier = mini(effective_tier, 0)
+	elif vp.x < 1200.0 or vp.y < 760.0:
+		effective_tier = mini(effective_tier, 1)
+	for s_sq: PlayerSquircle in _squircles:
+		s_sq.set_size_tier(effective_tier)
+	var card_h := _squircles[0].total_height_estimate()
+	var card_w := _squircles[0].total_width_estimate()
 	var bot_y := maxf(top_y + 100.0, vp.y - card_h - 116.0)
 	var mid_y := (top_y + bot_y) * 0.5
 	var right_x := maxf(pad_x, vp.x - card_w - pad_x)
@@ -1327,7 +1335,7 @@ func _layout_squircles() -> void:
 		if not sq.visible:
 			continue
 		sq.position = hex_slots[seat] if _is_hex_board else classic_slots[clampi(seat, 0, 3)]
-		sq.scale = Vector2(squircle_scale, squircle_scale)
+		sq.scale = Vector2.ONE
 		sq.set_player_name(_seat_title(seat))
 		sq.set_active(seat == _active_seat)
 

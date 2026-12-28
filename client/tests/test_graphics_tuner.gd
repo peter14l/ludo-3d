@@ -22,8 +22,8 @@ func run() -> Array[String]:
 		failures.append("Intel UHD should tune to Medium")
 
 	var web_fast := {"os": "Web", "gpu": "WebGL2", "cores": 8, "renderer": "gl_compatibility"}
-	if GraphicsTuner.classify_tier(web_fast, 14.0) != GraphicsTuner.TIER_MEDIUM:
-		failures.append("Fast WebGL2 should tune to Medium")
+	if GraphicsTuner.classify_tier(web_fast, 14.0) != GraphicsTuner.TIER_LOW:
+		failures.append("WebGL2 should default to Low for flicker-free smoothness")
 
 	var web_slow := {"os": "Web", "gpu": "WebGL2", "cores": 2, "renderer": "gl_compatibility"}
 	if GraphicsTuner.classify_tier(web_slow, 28.0) != GraphicsTuner.TIER_LOW:

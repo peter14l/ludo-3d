@@ -72,7 +72,7 @@ func _make_aa_style(
 	st.content_margin_right = pad_x
 	st.content_margin_top = pad_y
 	st.content_margin_bottom = pad_y
-	if shadow_sz > 0:
+	if shadow_sz > 0 and not OS.has_feature("web"):
 		st.shadow_color = Color(0.0, 0.0, 0.0, 0.42)
 		st.shadow_size = shadow_sz
 		st.shadow_offset = Vector2(0, 4)

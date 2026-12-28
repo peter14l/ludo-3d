@@ -28,7 +28,7 @@ static func classify_tier(hw: Dictionary, avg_frame_ms: float = -1.0) -> int:
 	var cores := int(hw.get("cores", 4))
 
 	if os_name == "web":
-		return TIER_LOW if avg_frame_ms > 24.0 else TIER_MEDIUM
+		return TIER_LOW
 
 	var tier := TIER_MEDIUM
 	if gpu.contains("rtx") or gpu.contains("rx 7") or gpu.contains("rx 68") or gpu.contains("rx 69") or gpu.contains("apple m3") or gpu.contains("apple m4"):
