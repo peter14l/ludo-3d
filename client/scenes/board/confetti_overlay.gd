@@ -47,12 +47,12 @@ func _make_cannon(pos: Vector2, dir: Vector2) -> CPUParticles2D:
 	var grad := Gradient.new()
 	grad.offsets = PackedFloat32Array([0.0, 0.2, 0.4, 0.6, 0.8, 1.0])
 	grad.colors = PackedColorArray([
-		Color("f2b21b"),
-		Color("c83c32"),
-		Color("1f7a52"),
-		Color("2860c4"),
-		Color("7e4bc4"),
-		Color("f4efe5"),
+		Tokens.GOLD,
+		Tokens.SEAT_COLORS[0],
+		Tokens.SEAT_COLORS[1],
+		Tokens.SEAT_COLORS[3],
+		Tokens.SEAT_COLORS[4],
+		Tokens.CREAM,
 	])
 	p.color_initial_ramp = grad
 	return p

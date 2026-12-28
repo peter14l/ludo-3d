@@ -1414,8 +1414,8 @@ func _build_home_overlay() -> void:
 	col.add_child(subtitle)
 
 	_home_progress_label = Label.new()
-	_home_progress_label.add_theme_color_override("font_color", Color("f2b21b"))
-	_home_progress_label.add_theme_font_size_override("font_size", 13)
+	_home_progress_label.add_theme_color_override("font_color", Tokens.GOLD)
+	_home_progress_label.add_theme_font_size_override("font_size", Tokens.FONT_SMALL)
 	col.add_child(_home_progress_label)
 
 	_home_name_input = LineEdit.new()
@@ -1917,20 +1917,20 @@ func _build_result_overlay() -> void:
 
 	_result_reward_label = Label.new()
 	_result_reward_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_result_reward_label.add_theme_color_override("font_color", Color("f2b21b"))
-	_result_reward_label.add_theme_font_size_override("font_size", 16)
+	_result_reward_label.add_theme_color_override("font_color", Tokens.GOLD)
+	_result_reward_label.add_theme_font_size_override("font_size", Tokens.FONT_MEDIUM)
 	col.add_child(_result_reward_label)
 
 	_result_level_label = Label.new()
 	_result_level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_result_level_label.add_theme_color_override("font_color", Color("d2d7e2"))
-	_result_level_label.add_theme_font_size_override("font_size", 13)
+	_result_level_label.add_theme_color_override("font_color", Tokens.SUBTLE)
+	_result_level_label.add_theme_font_size_override("font_size", Tokens.FONT_SMALL)
 	col.add_child(_result_level_label)
 
 	_result_xp_bar = ProgressBar.new()
 	_result_xp_bar.max_value = Progression.XP_PER_LEVEL
 	_result_xp_bar.show_percentage = false
-	_result_xp_bar.custom_minimum_size = Vector2(0, 12)
+	_result_xp_bar.custom_minimum_size = Vector2(0, Tokens.XP_BAR_HEIGHT)
 	col.add_child(_result_xp_bar)
 
 	var btn_row := HBoxContainer.new()
@@ -2312,13 +2312,13 @@ func _on_ended(order: Array[int]) -> void:
 		else:
 			_audio.play_chime()
 
-	_result_xp_bar.value = old_xp_in_lvl
+	_result_xp_bar.value = 0 if leveled_up else old_xp_in_lvl
 	var target_xp := float(progress_res["xp_in_level"])
 	if _reduce_motion:
 		_result_xp_bar.value = target_xp
 	else:
 		var xp_tw := create_tween()
-		xp_tw.tween_property(_result_xp_bar, "value", target_xp, 0.85)\
+		xp_tw.tween_property(_result_xp_bar, "value", target_xp, Tokens.XP_TWEEN_DURATION)\
 			.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 	_result_overlay.visible = true
