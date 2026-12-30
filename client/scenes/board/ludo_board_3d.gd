@@ -93,7 +93,13 @@ var _cream_tile_meshes: Array[MeshInstance3D] = []
 var _metal_meshes: Array[MeshInstance3D] = []
 
 var _hud_root: Control
+var _hud_margin: MarginContainer
+var _hud_top_bar: HFlowContainer
+var _hud_bottom_col: VBoxContainer
 var _home_overlay: Control
+var _home_margin: MarginContainer
+var _home_row: HBoxContainer
+var _home_scroll: ScrollContainer
 var _result_overlay: Control
 var _result_list: VBoxContainer
 var _turn_label: Label
@@ -230,8 +236,12 @@ func _ready() -> void:
 		if _home_quality_btn != null:
 			_home_quality_btn.text = "Quality: Benchmarking..."
 
-	get_viewport().size_changed.connect(func() -> void: _update_camera(false))
+	get_viewport().size_changed.connect(func() -> void:
+		_update_camera(false)
+		_update_responsive_layout()
+	)
 	_update_camera(false)
+	_update_responsive_layout()
 	_set_menu_mode(true)
 	_check_invite_link()
 
@@ -1133,6 +1143,7 @@ func _build_hud() -> void:
 		margin.add_theme_constant_override(side, Tokens.SPACE * 2)
 	layer.add_child(margin)
 	_hud_root = margin
+	_hud_margin = margin
 
 	var root := VBoxContainer.new()
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1144,6 +1155,7 @@ func _build_hud() -> void:
 	top_bar.add_theme_constant_override("h_separation", 6)
 	top_bar.add_theme_constant_override("v_separation", 6)
 	root.add_child(top_bar)
+	_hud_top_bar = top_bar
 
 	_home_button = Button.new()
 	_home_button.text = "Home"
@@ -1282,6 +1294,7 @@ func _build_hud() -> void:
 	bottom_col.add_theme_constant_override("separation", Tokens.SPACE)
 	bottom_col.alignment = BoxContainer.ALIGNMENT_END
 	root.add_child(bottom_col)
+	_hud_bottom_col = bottom_col
 
 	var status_center := HBoxContainer.new()
 	status_center.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1312,11 +1325,12 @@ func _build_hud() -> void:
 	_roll_button.pressed.connect(_on_roll_pressed)
 	btn_row.add_child(_roll_button)
 
-	# Quick reaction bar synced over Nakama OP_EMOTE.
-	var emote_row := HBoxContainer.new()
-	emote_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	# Quick reaction bar synced over Nakama OP_EMOTE (wraps cleanly on narrow portrait screens).
+	var emote_row := HFlowContainer.new()
+	emote_row.alignment = FlowContainer.ALIGNMENT_CENTER
 	emote_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	emote_row.add_theme_constant_override("separation", 6)
+	emote_row.add_theme_constant_override("h_separation", 6)
+	emote_row.add_theme_constant_override("v_separation", 6)
 	bottom_col.add_child(emote_row)
 	for r: Dictionary in REACTIONS:
 		var ebtn := Button.new()
@@ -1359,12 +1373,44 @@ func _update_squircle_size_label() -> void:
 		_size_button.text = labels[_squircle_size_tier]
 
 
+func _update_responsive_layout() -> void:
+	var vp := get_viewport().get_visible_rect().size
+	var is_portrait := vp.x < vp.y
+	var is_compact := vp.x < 900.0 or vp.y < 620.0
+
+	if _hud_margin != null:
+		var hud_pad := Tokens.SPACE if is_compact else Tokens.SPACE * 2
+		for side: String in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
+			_hud_margin.add_theme_constant_override(side, hud_pad)
+
+	if _home_margin != null:
+		var home_pad := Tokens.SPACE if is_portrait else (Tokens.SPACE * 2 if is_compact else Tokens.SPACE * 4)
+		for side: String in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
+			_home_margin.add_theme_constant_override(side, home_pad)
+
+	if _home_scroll != null and _home_row != null:
+		if is_portrait:
+			_home_row.alignment = BoxContainer.ALIGNMENT_CENTER
+			_home_scroll.custom_minimum_size = Vector2(clampf(vp.x - float(Tokens.SPACE * 2), 280.0, 480.0), 0.0)
+		else:
+			_home_row.alignment = BoxContainer.ALIGNMENT_BEGIN
+			var target_w := 336.0 if vp.x >= 960.0 else clampf(vp.x * 0.42, 280.0, 336.0)
+			_home_scroll.custom_minimum_size = Vector2(target_w, 0.0)
+
+	_layout_squircles()
+
+
 func _layout_squircles() -> void:
 	if _squircles.is_empty():
 		return
 	var vp := get_viewport().get_visible_rect().size
-	var pad_x := 14.0
-	var top_y := 88.0 if vp.x >= 960.0 else 132.0
+	var is_portrait := vp.x < vp.y
+	var pad_x := 8.0 if vp.x < 600.0 else 14.0
+	var top_bar_h := _hud_top_bar.get_combined_minimum_size().y if _hud_top_bar != null else 0.0
+	var top_bar_actual := _hud_top_bar.size.y if (_hud_top_bar != null and _hud_top_bar.size.y > 10.0) else top_bar_h
+	var hud_pad := float(Tokens.SPACE if (vp.x < 900.0 or vp.y < 620.0) else Tokens.SPACE * 2)
+	var top_y := maxf(88.0 if vp.x >= 960.0 else 120.0, hud_pad + top_bar_actual + 8.0)
+
 	# Use integer size tier clamping instead of fractional Control.scale so UI never shimmers.
 	var effective_tier := _squircle_size_tier
 	if vp.x < 900.0 or vp.y < 620.0:
@@ -1375,7 +1421,9 @@ func _layout_squircles() -> void:
 		s_sq.set_size_tier(effective_tier)
 	var card_h := _squircles[0].total_height_estimate()
 	var card_w := _squircles[0].total_width_estimate()
-	var bot_y := maxf(top_y + 100.0, vp.y - card_h - 116.0)
+	var bot_bar_h := _hud_bottom_col.size.y if (_hud_bottom_col != null and _hud_bottom_col.size.y > 10.0) else 116.0
+	var bot_reserve := maxf(116.0, hud_pad + bot_bar_h + (8.0 if is_portrait else 12.0))
+	var bot_y := maxf(top_y + card_h + 16.0, vp.y - card_h - bot_reserve)
 	var mid_y := (top_y + bot_y) * 0.5
 	var right_x := maxf(pad_x, vp.x - card_w - pad_x)
 
@@ -1438,16 +1486,19 @@ func _build_home_overlay() -> void:
 		root.add_theme_constant_override(side, Tokens.SPACE * 4)
 	layer.add_child(root)
 	_home_overlay = root
+	_home_margin = root
 
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(row)
+	_home_row = row
 
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(336, 0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	row.add_child(scroll)
+	_home_scroll = scroll
 
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(320, 0)
