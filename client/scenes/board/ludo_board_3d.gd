@@ -1839,6 +1839,21 @@ func _build_home_overlay() -> void:
 	_home_error_label.add_theme_font_size_override("font_size", 13)
 	col.add_child(_home_error_label)
 
+	# Allow touch-dragging anywhere inside the sheet to scroll (buttons default to MOUSE_FILTER_STOP).
+	scroll.scroll_deadzone = 12
+	_enable_touch_scroll_pass(card)
+
+
+func _enable_touch_scroll_pass(node: Node) -> void:
+	if node is Control:
+		var ctrl := node as Control
+		if ctrl is LineEdit:
+			pass
+		else:
+			ctrl.mouse_filter = Control.MOUSE_FILTER_PASS
+	for child: Node in node.get_children():
+		_enable_touch_scroll_pass(child)
+
 
 func _refresh_home_buttons() -> void:
 	var active_bg := Color("e8dcc4")
