@@ -96,10 +96,15 @@ var _hud_root: Control
 var _hud_margin: MarginContainer
 var _hud_top_bar: HFlowContainer
 var _hud_bottom_col: VBoxContainer
+var _hud_menu_button: Button
+var _hud_menu_popup: PopupPanel
+var _hud_menu_list: VBoxContainer
+var _hud_secondary_btns: Array[Button] = []
 var _home_overlay: Control
 var _home_margin: MarginContainer
 var _home_row: HBoxContainer
 var _home_scroll: ScrollContainer
+var _last_scale_factor: float = 1.0
 var _result_overlay: Control
 var _result_list: VBoxContainer
 var _turn_label: Label
@@ -1058,15 +1063,17 @@ func _update_camera(animate: bool = true) -> void:
 	var aspect := vp.x / maxf(vp.y, 1.0)
 	var half_vfov := deg_to_rad(_camera.fov * 0.5)
 	var half_hfov := atan(tan(half_vfov) * aspect)
-	var fit_radius := 7.6
+	# Ensure the full board (including wooden frame) fits comfortably inside both portrait and landscape widths.
+	var fit_radius := 9.2 if aspect < 1.0 else 7.6
 	var min_half_fov := minf(half_vfov, half_hfov)
-	var dist := fit_radius / maxf(sin(min_half_fov), 0.25)
+	var dist := fit_radius / maxf(sin(min_half_fov), 0.20)
 
 	var center_x := 1.25 if (aspect >= 1.1 and not _in_menu) else 0.0
+	var center_z := 0.0 if _camera_top_down else (3.6 if (aspect < 1.0 and _in_menu) else 0.20)
 	var target_yaw := 0.0 if _camera_top_down else -0.05
 	var target_pitch := 1.50 if _camera_top_down else (0.72 if _in_menu else 0.86)
-	var target_dist := dist * (0.96 if _camera_top_down else (0.92 if _in_menu else 0.95))
-	var target_look := Vector3(center_x, 0.0, 0.0 if _camera_top_down else 0.20)
+	var target_dist := dist * (0.98 if _camera_top_down else (0.96 if _in_menu else 0.98))
+	var target_look := Vector3(center_x, 0.0, center_z)
 
 	if _camera_tween != null and _camera_tween.is_valid():
 		_camera_tween.kill()
@@ -1284,6 +1291,39 @@ func _build_hud() -> void:
 	)
 	top_bar.add_child(_camera_button)
 
+	_hud_secondary_btns = [
+		_switch_game_btn,
+		_mic_button,
+		_cam_button,
+		_size_button,
+		_mute_button,
+		_mode_button,
+		_camera_button,
+	]
+
+	_hud_menu_button = Button.new()
+	_hud_menu_button.text = "Menu"
+	_hud_menu_button.custom_minimum_size = Vector2(78, Tokens.TOUCH_MIN)
+	_hud_menu_button.visible = false
+	_style_button(_hud_menu_button, Color(0.10, 0.12, 0.18, 0.90), Tokens.GOLD, Tokens.GOLD, 14, 8)
+	_hud_menu_button.pressed.connect(func() -> void:
+		if _hud_menu_popup == null:
+			return
+		var pos := _hud_menu_button.get_screen_position() + Vector2(0, _hud_menu_button.size.y + 6)
+		var pop_w := 210
+		pos.x = clampf(pos.x - float(pop_w) + _hud_menu_button.size.x, 8.0, maxf(8.0, get_window().size.x - float(pop_w) - 8.0))
+		_hud_menu_popup.popup(Rect2i(int(pos.x), int(pos.y), pop_w, 0))
+	)
+	top_bar.add_child(_hud_menu_button)
+
+	_hud_menu_popup = PopupPanel.new()
+	_hud_menu_popup.add_theme_stylebox_override("panel", _make_panel_style(Color(0.08, 0.10, 0.15, 0.97), Color(0.76, 0.62, 0.34, 0.45), 14, 12, 12))
+	add_child(_hud_menu_popup)
+
+	_hud_menu_list = VBoxContainer.new()
+	_hud_menu_list.add_theme_constant_override("separation", 8)
+	_hud_menu_popup.add_child(_hud_menu_list)
+
 	var middle_spacer := Control.new()
 	middle_spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	middle_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1374,6 +1414,23 @@ func _update_squircle_size_label() -> void:
 
 
 func _update_responsive_layout() -> void:
+	# Dynamically scale UI on phones & tablets so buttons and text stay thumb-friendly
+	# instead of shrinking to ~1/3 physical size on portrait screens.
+	var win := get_window()
+	if win != null and (OS.has_feature("mobile") or OS.get_name() == "Android" or OS.get_name() == "iOS"):
+		var win_sz := Vector2(win.size)
+		var is_win_portrait := win_sz.x < win_sz.y
+		var desired_scale := 1.0
+		if is_win_portrait:
+			# Target ~440 logical px wide on portrait phones, scaling up naturally on tablets.
+			desired_scale = clampf(win_sz.x / 460.0, 1.5, 3.0)
+		else:
+			# On landscape phones, keep comfortable touch sizing (~780px logical height).
+			desired_scale = clampf(win_sz.y / 640.0, 1.0, 2.2)
+		if absf(desired_scale - _last_scale_factor) > 0.05:
+			_last_scale_factor = desired_scale
+			win.content_scale_factor = desired_scale
+
 	var vp := get_viewport().get_visible_rect().size
 	var is_portrait := vp.x < vp.y
 	var is_compact := vp.x < 900.0 or vp.y < 620.0
@@ -1383,6 +1440,21 @@ func _update_responsive_layout() -> void:
 		for side: String in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
 			_hud_margin.add_theme_constant_override(side, hud_pad)
 
+	# Keep the portrait top bar ultra-clean: move secondary buttons into the Menu drawer.
+	if _hud_menu_button != null and _hud_menu_list != null and _hud_top_bar != null:
+		var use_drawer := is_portrait or vp.x < 820.0
+		_hud_menu_button.visible = use_drawer
+		for btn: Button in _hud_secondary_btns:
+			if btn == null:
+				continue
+			var target_parent: Node = _hud_menu_list if use_drawer else _hud_top_bar
+			if btn.get_parent() != target_parent:
+				btn.get_parent().remove_child(btn)
+				target_parent.add_child(btn)
+			if not use_drawer and btn.get_parent() == _hud_top_bar:
+				_hud_top_bar.move_child(_hud_menu_button, _hud_top_bar.get_child_count() - 1)
+			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL if use_drawer else Control.SIZE_SHRINK_BEGIN
+
 	if _home_margin != null:
 		var home_pad := Tokens.SPACE if is_portrait else (Tokens.SPACE * 2 if is_compact else Tokens.SPACE * 4)
 		for side: String in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
@@ -1390,10 +1462,16 @@ func _update_responsive_layout() -> void:
 
 	if _home_scroll != null and _home_row != null:
 		if is_portrait:
+			# Bottom sheet layout so the live 3D board is clearly visible above it.
 			_home_row.alignment = BoxContainer.ALIGNMENT_CENTER
-			_home_scroll.custom_minimum_size = Vector2(clampf(vp.x - float(Tokens.SPACE * 2), 280.0, 480.0), 0.0)
+			_home_scroll.size_flags_vertical = Control.SIZE_SHRINK_END
+			_home_scroll.custom_minimum_size = Vector2(
+				clampf(vp.x - float(Tokens.SPACE * 2), 280.0, 520.0),
+				clampf(vp.y * 0.56, 300.0, 560.0)
+			)
 		else:
 			_home_row.alignment = BoxContainer.ALIGNMENT_BEGIN
+			_home_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 			var target_w := 336.0 if vp.x >= 960.0 else clampf(vp.x * 0.42, 280.0, 336.0)
 			_home_scroll.custom_minimum_size = Vector2(target_w, 0.0)
 
