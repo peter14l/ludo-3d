@@ -218,7 +218,11 @@ jobs:
             sed -i 's/architectures\/arm64-v8a=true/architectures\/arm64-v8a=false/' client/export_presets.cfg
             sed -i 's/architectures\/armeabi-v7a=true/architectures\/armeabi-v7a=false/' client/export_presets.cfg
             sed -i 's/architectures\/x86_64=true/architectures\/x86_64=false/' client/export_presets.cfg
-            printf 'architectures/%s=true\n' "${{ matrix.abi }}" >> client/export_presets.cfg
+            if grep -q "^architectures/${{ matrix.abi }}=" client/export_presets.cfg; then
+              sed -i "s/^architectures\/${{ matrix.abi }}=.*/architectures\/${{ matrix.abi }}=true/" client/export_presets.cfg
+            else
+              sed -i "/^\[preset\.4\.options\]/a architectures/${{ matrix.abi }}=true" client/export_presets.cfg
+            fi
           fi
           godot --headless --path client --import
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
